@@ -12,6 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Button;
+import android.widget.Toast;
 import android.graphics.drawable.GradientDrawable;
 import java.io.File;
 import java.io.FileInputStream;
