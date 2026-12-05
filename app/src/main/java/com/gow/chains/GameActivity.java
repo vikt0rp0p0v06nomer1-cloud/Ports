@@ -52,7 +52,9 @@ public class GameActivity extends PpssppActivity {
         };
         private final String[] labels = {"ANALOG","↑","↓","←","→","L","R","△","○","×","□","START","SELECT"};
         private int analogPointer = -1;
-        private int analogX = 0, analogY = 0;
+        private float analogX = 0f, analogY = 0f;
+        private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
+        private final float[] analogValues = {0f, 0f};
 
         TouchPad() {
             super(GameActivity.this);
@@ -132,9 +134,11 @@ public class GameActivity extends PpssppActivity {
             }
         }
         private void setAnalog(float x,float y) {
-            int nx=Math.abs(x)<.28f?0:(x<0?-1:1), ny=Math.abs(y)<.28f?0:(y<0?-1:1);
-            if(nx!=analogX){ if(analogX<0)key(KeyEvent.KEYCODE_DPAD_LEFT,false); if(analogX>0)key(KeyEvent.KEYCODE_DPAD_RIGHT,false); if(nx<0)key(KeyEvent.KEYCODE_DPAD_LEFT,true); if(nx>0)key(KeyEvent.KEYCODE_DPAD_RIGHT,true); analogX=nx; }
-            if(ny!=analogY){ if(analogY<0)key(KeyEvent.KEYCODE_DPAD_UP,false); if(analogY>0)key(KeyEvent.KEYCODE_DPAD_DOWN,false); if(ny<0)key(KeyEvent.KEYCODE_DPAD_UP,true); if(ny>0)key(KeyEvent.KEYCODE_DPAD_DOWN,true); analogY=ny; }
+            analogX=Math.max(-1f,Math.min(1f,x));
+            analogY=Math.max(-1f,Math.min(1f,y));
+            analogValues[0]=analogX;
+            analogValues[1]=analogY;
+            NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,analogAxes,analogValues,2);
         }
         private void clearAnalog(){setAnalog(0,0);}
 
