@@ -234,7 +234,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
                 if(externalPadConnected) return false;
                 int b=hit(x,y);
-                if (action==MotionEvent.ACTION_DOWN && x<getWidth()*0.42f && y>getHeight()*0.42f) b=0;
+                if (action==MotionEvent.ACTION_DOWN && b<0 && x<getWidth()*0.42f && y>getHeight()*0.42f) b=0;
                 // Pass ordinary gameplay touches through to PPSSPP's rendering surface.
                 if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
                 if(b==0){analogPointer=pid; dynamicBaseX=x; dynamicBaseY=y; setAnalog(0,0);}
