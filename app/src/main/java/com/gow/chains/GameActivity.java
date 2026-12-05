@@ -612,7 +612,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private int dpStatic(float v){return (int)(v*getResources().getDisplayMetrics().density);}
     private void addSetting(LinearLayout panel,java.util.Map<String,Integer> values,String key,String name,
             int min,int max,int initial,String[] labels) {
-        final int[] current={Math.max(min,Math.min(max,initial))};
+        final int start=values.containsKey(key)?values.get(key):initial;
+        final int[] current={Math.max(min,Math.min(max,start))};
         TextView label=new TextView(this); label.setTextColor(Color.WHITE); label.setTextSize(14);
         label.setText(name+"  •  "+labels[current[0]-min]); label.setPadding(0,10,0,0); panel.addView(label);
         SeekBar seek=new SeekBar(this); seek.setMax(max-min); seek.setProgress(current[0]-min);
@@ -623,7 +624,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     }
     private void addToggle(LinearLayout panel,java.util.Map<String,Boolean> values,String key,String name,boolean initial) {
         android.widget.Switch sw=new android.widget.Switch(this); sw.setText(name); sw.setTextColor(Color.WHITE);
-        sw.setTextSize(13); sw.setPadding(0,5,0,5); sw.setChecked(initial);
+        sw.setTextSize(13); sw.setPadding(0,5,0,5); sw.setChecked(values.containsKey(key)?values.get(key):initial);
         sw.setOnCheckedChangeListener((v,checked)->values.put(key,checked)); panel.addView(sw); values.put(key,initial);
     }
 
