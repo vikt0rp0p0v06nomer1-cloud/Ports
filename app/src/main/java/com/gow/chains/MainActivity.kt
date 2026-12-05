@@ -23,7 +23,7 @@ class MainActivity : Activity() {
     private var editing = false
     private var selectedGame: android.net.Uri? = null
     private lateinit var launchButton: Button
-    private val pick = 41
+    private val pickFolder = 42
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,10 +39,10 @@ class MainActivity : Activity() {
             textSize = 25f; setTextColor(Color.rgb(226, 207, 166)); typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         }
         info = TextView(this).apply {
-            text = "PSP EDITION  •  ANDROID\nВыберите собственный ISO / CSO / PBP файл."
+            text = "PSP EDITION  •  ANDROID\nВыберите папку, в которой находится игра."
             textSize = 14f; setTextColor(Color.LTGRAY); setPadding(0, 12, 0, 12)
         }
-        val import = Button(this).apply { text = "ВЫБРАТЬ ОБРАЗ ИГРЫ"; setOnClickListener { openPicker() } }
+        val import = Button(this).apply { text = "ВЫБРАТЬ ПАПКУ С ИГРОЙ"; setOnClickListener { openFolderPicker() } }
         selectedGame = getSharedPreferences("game", MODE_PRIVATE).getString("uri", null)?.let { android.net.Uri.parse(it) }
         launchButton = Button(this).apply {
             text = "ЗАПУСТИТЬ GOD OF WAR"
@@ -90,32 +90,80 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openPicker() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-iso9660-image"))
+    private fun openFolderPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
-        startActivityForResult(i, pick)
+        startActivityForResult(intent, pickFolder)
     }
+
+    private fun findGameImage(folder: android.net.Uri): android.net.Uri? {
+        val root = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, folder) ?: return null
+        val queue = java.util.ArrayDeque<Pair<androidx.documentfile.provider.DocumentFile, Int>>()
+        queue.add(Pair(root, 0))
+        var visited = 0
+        val candidates = mutableListOf<androidx.documentfile.provider.DocumentFile>()
+        while (queue.isNotEmpty() && visited < 3000) {
+            val (dir, depth) = queue.removeFirst()
+            if (!dir.isDirectory) continue
+            for (child in dir.listFiles()) {
+                visited++
+                if (visited >= 3000) break
+                if (child.isDirectory && depth < 5) queue.add(Pair(child, depth + 1))
+                else if (child.isFile) {
+                    val name = child.name?.lowercase() ?: continue
+                    if (name.endsWith(".iso") || name.endsWith(".cso") || name.endsWith(".pbp")) candidates.add(child)
+                }
+            }
+        }
+        return candidates.sortedWith(compareBy<androidx.documentfile.provider.DocumentFile> {
+            when (it.name?.substringAfterLast('.')?.lowercase()) {
+                "iso" -> 0
+                "cso" -> 1
+                "pbp" -> 2
+                else -> 3
+            }
+        }.thenBy { it.name ?: "" }).firstOrNull()?.uri
+    }
+
     @Deprecated("Deprecated in Android API but supported for SAF result compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == pick && resultCode == RESULT_OK) {
-            data?.data?.let { uri ->
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Game image"
-                selectedGame = uri
-                getSharedPreferences("game", MODE_PRIVATE).edit().putString("uri", uri.toString()).apply()
-                launchButton.isEnabled = true
-                info.text = "ОБРАЗ ВЫБРАН: $name\nОбраз сохранён для запуска в приложении."
-                Toast.makeText(this, "Образ сохранён", Toast.LENGTH_SHORT).show()
+        if (requestCode == pickFolder && resultCode == RESULT_OK) {
+            val treeUri = data?.data ?: return
+            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            try {
+                contentResolver.takePersistableUriPermission(treeUri, flags)
+            } catch (_: SecurityException) {
+                Toast.makeText(this, "Не удалось сохранить доступ к папке", Toast.LENGTH_LONG).show()
+                return
             }
+            info.text = "СКАНИРОВАНИЕ ПАПКИ ИГРЫ…"
+            launchButton.isEnabled = false
+            Thread {
+                val gameUri = findGameImage(treeUri)
+                runOnUiThread {
+                    if (gameUri != null) {
+                        selectedGame = gameUri
+                        getSharedPreferences("game", MODE_PRIVATE).edit()
+                            .putString("tree_uri", treeUri.toString())
+                            .putString("uri", gameUri.toString()).apply()
+                        val name = androidx.documentfile.provider.DocumentFile.fromSingleUri(this, gameUri)?.name ?: "Образ игры"
+                        info.text = "ИГРА НАЙДЕНА: $name\nПапка сохранена. Можно запускать."
+                        launchButton.isEnabled = true
+                        Toast.makeText(this, "Папка сохранена, образ найден", Toast.LENGTH_SHORT).show()
+                    } else {
+                        info.text = "ОБРАЗ НЕ НАЙДЕН\nВ выбранной папке и подпапках нет ISO / CSO / PBP."
+                        Toast.makeText(this, "Не найден ISO, CSO или PBP. Выбери папку с образом PSP.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.start()
         }
     }
 
     private fun launchGame() {
         val uri = selectedGame ?: run {
-            Toast.makeText(this, "Сначала выберите ISO / CSO / PBP", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Сначала выберите папку с игрой", Toast.LENGTH_SHORT).show()
             return
         }
         // Start the PPSSPP Activity packaged in this APK. Never resolve an external ACTION_VIEW handler.
