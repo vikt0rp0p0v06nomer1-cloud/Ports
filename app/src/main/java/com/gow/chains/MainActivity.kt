@@ -143,9 +143,13 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setClassName(packageName, "com.gow.chains.GameActivity")
             addCategory(Intent.CATEGORY_DEFAULT)
+            // PPSSPP's shortcut path is also used to register/preserve SAF URI grants.
+            // Passing only Intent.data launches its UI but may leave the native loader without
+            // a retained document grant on Android's Storage Access Framework.
             setDataAndType(uri, "application/octet-stream")
+            putExtra(org.ppsspp.ppsspp.PpssppActivity.SHORTCUT_EXTRA_KEY, uri.toString())
             clipData = android.content.ClipData.newRawUri("PSP game image", uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         try {
             startActivity(intent)
