@@ -22,6 +22,8 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.FrameLayout;
 import org.ppsspp.ppsspp.NativeApp;
 import org.ppsspp.ppsspp.PpssppActivity;
@@ -115,6 +117,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private final String[] labels = {"ANALOG","↑","↓","←","→","L","R","△","○","×","□","START","SELECT"};
         private final String[] editorNames = {"АНАЛОГ","ВВЕРХ","ВНИЗ","ВЛЕВО","ВПРАВО","БЛОК","УКЛОН","СИЛЬНАЯ АТАКА","ЗАХВАТ","ПРЫЖОК","ОБЫЧНАЯ АТАКА","СТАРТ","ВЫБОР"};
         private int analogPointer = -1;
+        private final Handler gestureHandler = new Handler(Looper.getMainLooper());
+        private int gesturePointer = -1;
+        private int gestureKey = -1;
+        private float gestureStartX, gestureStartY, gestureMaxDistance;
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
@@ -186,6 +192,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 }
             }
             if (!externalPadConnected) for (int i=0;i<labels.length;i++) {
+                if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 boolean actionTexture = i >= 5 && i <= 10;
                 if (actionTexture) {
@@ -223,6 +230,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 }
                 if (i==0) { p.setColor(Color.argb(210,245,190,95)); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
             }
+            if (org.ppsspp.ppsspp.BuildConfig.IS_COD && !externalPadConnected) drawSwipeActionZone(c);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
             c.drawRoundRect(menuX()-dp(58),menuY()-dp(17),menuX()+dp(58),menuY()+dp(17),dp(12),dp(12),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(11));
@@ -333,9 +341,43 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.restore();
         }
 
+        private void drawSwipeActionZone(Canvas c) {
+            float x=getWidth()*.80f, y=getHeight()*.73f, r=dp(88);
+            p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(22,205,218,228)); c.drawCircle(x,y,r,p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(Color.argb(115,220,225,230)); c.drawCircle(x,y,r,p);
+            p.setStrokeWidth(dp(1.5f)); p.setColor(Color.argb(150,255,255,255));
+            c.drawLine(x,y-r+dp(15),x,y-r+dp(35),p);
+            c.drawLine(x,y+r-dp(15),x,y+r-dp(35),p);
+            c.drawLine(x-r+dp(15),y,x-r+dp(35),y,p);
+            c.drawLine(x+r-dp(15),y,x+r-dp(35),y,p);
+            p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(12));
+            p.setColor(Color.argb(185,255,255,255));
+            c.drawText("△",x,y-r+dp(20),p); c.drawText("○",x+r-dp(20),y+dp(4),p);
+            c.drawText("×",x,y+r-dp(10),p); c.drawText("□",x-r+dp(20),y+dp(4),p);
+            p.setTextSize(dp(9)); p.setColor(Color.argb(145,255,255,255)); c.drawText("СВАЙП",x,y+dp(4),p);
+        }
+        private boolean inSwipeActionZone(float x,float y) {
+            float cx=getWidth()*.80f, cy=getHeight()*.73f, r=dp(105);
+            float dx=x-cx,dy=y-cy;
+            return x>getWidth()*.56f && dx*dx+dy*dy<=r*r;
+        }
+        private void updateSwipeAction(float x,float y) {
+            float dx=x-gestureStartX, dy=y-gestureStartY;
+            float distance=(float)Math.hypot(dx,dy);
+            gestureMaxDistance=Math.max(gestureMaxDistance,distance);
+            if(distance<dp(18)) return;
+            int next;
+            if(Math.abs(dx)>Math.abs(dy)) next=dx>0?KeyEvent.KEYCODE_BUTTON_B:KeyEvent.KEYCODE_BUTTON_X; // right ○, left □
+            else next=dy<0?KeyEvent.KEYCODE_BUTTON_Y:KeyEvent.KEYCODE_BUTTON_A; // up △, down ×
+            if(next!=gestureKey) {
+                if(gestureKey>=0) key(gestureKey,false);
+                gestureKey=next; key(gestureKey,true);
+            }
+        }
         private int hit(float x,float y) {
             int best=-1; float dist=Float.MAX_VALUE;
             for(int i=0;i<centers.length;i++) {
+                if(org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 float cx=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth());
                 float cy=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight());
                 float dx=x-cx, dy=y-cy;
@@ -418,6 +460,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 float x=e.getX(index), y=e.getY(index);
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
+                if(org.ppsspp.ppsspp.BuildConfig.IS_COD && action==MotionEvent.ACTION_DOWN && inSwipeActionZone(x,y)) {
+                    gesturePointer=pid; gestureStartX=x; gestureStartY=y; gestureMaxDistance=0f; gestureKey=-1;
+                    invalidate(); return true;
+                }
                 // Let PPSSPP's native Unthrottle touch control receive this touch.
                 if(inFastForward(x,y)) return false;
                 if(externalPadConnected) return false;
@@ -430,6 +476,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 invalidate(); return true;
             }
             if(action==MotionEvent.ACTION_MOVE) {
+                if(gesturePointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==gesturePointer) {
+                    updateSwipeAction(e.getX(i),e.getY(i)); invalidate();
+                }
                 if(analogPointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==analogPointer) {
                     float dx=(e.getX(i)-dynamicBaseX)/radius(0);
                     float dy=(e.getY(i)-dynamicBaseY)/radius(0);
@@ -439,13 +488,27 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL) {
                 if(action==MotionEvent.ACTION_CANCEL){releaseAll();return true;}
+                if(gesturePointer==pid) {
+                    if(gestureKey>=0) {
+                        final int releaseCode=gestureKey;
+                        long holdMs=Math.max(90L,Math.min(700L,90L+(long)(gestureMaxDistance/dp(1.0f)*2.2f)));
+                        gestureHandler.postDelayed(()->key(releaseCode,false),holdMs);
+                    }
+                    gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
+                }
                 if(analogPointer==pid){analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
                 Integer k=held.remove(pid); if(k!=null)key(k,false);
                 invalidate(); return true;
             }
             return true;
         }
-        void releaseAll(){for(Integer k:held.values())key(k,false);held.clear();analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
+        void releaseAll(){
+            for(Integer k:held.values())key(k,false); held.clear();
+            if(gestureKey>=0) key(gestureKey,false);
+            gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
+            gestureHandler.removeCallbacksAndMessages(null);
+            analogPointer=-1; dynamicBaseX=-1f; dynamicBaseY=-1f; clearAnalog();
+        }
     }
 
     private void showStopSettings() {
@@ -472,11 +535,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         navLp.rightMargin=dpStatic(10); root.addView(nav,navLp);
 
         TextView crest = new TextView(this);
-        crest.setText("GOD OF WAR");
+        crest.setText(org.ppsspp.ppsspp.BuildConfig.IS_COD ? "CALL OF DUTY" : "GOD OF WAR");
         crest.setTextColor(gold); crest.setTextSize(19); crest.setTypeface(Typeface.DEFAULT_BOLD);
         crest.setGravity(Gravity.CENTER); crest.setPadding(0,dpStatic(8),0,dpStatic(2)); nav.addView(crest);
         TextView subtitle = new TextView(this);
-        subtitle.setText("CHAINS OF OLYMPUS");
+        subtitle.setText(org.ppsspp.ppsspp.BuildConfig.IS_COD ? "ROADS TO VICTORY" : "CHAINS OF OLYMPUS");
         subtitle.setTextColor(muted); subtitle.setTextSize(9); subtitle.setGravity(Gravity.CENTER);
         subtitle.setLetterSpacing(.18f); nav.addView(subtitle);
         View divider = new View(this); divider.setBackgroundColor(0xff79513a);
