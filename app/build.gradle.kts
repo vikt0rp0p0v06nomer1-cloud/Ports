@@ -29,8 +29,6 @@ android {
             aidl.srcDir("../third_party/ppsspp/android/src")
             res.srcDir("../third_party/ppsspp/android/res")
             res.srcDir("../third_party/ppsspp/android/src/main/res")
-            res.srcDir("../third_party/ppsspp/android/normal/res/drawable-xhdpi")
-            res.srcDir("../third_party/ppsspp/android/normal/res/values")
             assets.srcDir("../third_party/ppsspp/assets")
             proto.srcDir("../third_party/ppsspp/android/src/main/proto")
         }
