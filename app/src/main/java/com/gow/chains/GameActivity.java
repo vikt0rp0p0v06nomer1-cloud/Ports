@@ -298,9 +298,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     }
     private String putIni(String source,String section,String key,String value) {
         String[] lines=source.split("\\r?\\n"); StringBuilder out=new StringBuilder(); boolean in=false,foundSection=false,foundKey=false;
-        for(String line:lines){String t=line.trim(); if(t.startsWith("[")&&t.endsWith("]")){if(in&&!foundKey){out.append(key).append(" = ").append(value).append('\\n');foundKey=true;} in=t.equalsIgnoreCase("["+section+"]"); if(in)foundSection=true;}
-            if(in&&t.toLowerCase().startsWith(key.toLowerCase()+" ")){out.append(key).append(" = ").append(value).append('\\n');foundKey=true;} else out.append(line).append('\\n');}
-        if(!foundSection){out.append('[').append(section).append("]\\n");out.append(key).append(" = ").append(value).append('\\n');} else if(in&&!foundKey)out.append(key).append(" = ").append(value).append('\\n'); return out.toString();
-    }
+        for(String line:lines){String t=line.trim(); if(t.startsWith("[")&&t.endsWith("]")){if(in&&!foundKey){out.append(key).append(" = ").append(value).append('\n');foundKey=true;} in=t.equalsIgnoreCase("["+section+"]"); if(in)foundSection=true;}
+            if(in&&t.toLowerCase().startsWith(key.toLowerCase()+" ")){out.append(key).append(" = ").append(value).append('\n');foundKey=true;} else out.append(line).append('\n');}
+        if(!foundSection){out.append('[').append(section).append("]\n");out.append(key).append(" = ").append(value).append('\n');} else if(in&&!foundKey)out.append(key).append(" = ").append(value).append('\n'); return out.toString();
     }
 }
