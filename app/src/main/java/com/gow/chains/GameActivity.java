@@ -53,7 +53,24 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     @Override public void onInputDeviceRemoved(int id) { refreshGamepadState(); }
     @Override public void onInputDeviceChanged(int id) { refreshGamepadState(); }
 
-    @Override public void onResume() { super.onResume(); refreshGamepadState(); }
+    @Override public void onResume() {
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        super.onResume();
+        forceImmersiveLandscapeUi();
+        refreshGamepadState();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) forceImmersiveLandscapeUi();
+    }
+
+    private void forceImmersiveLandscapeUi() {
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+            View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
     @Override public void onPause() { if (touchPad != null) touchPad.releaseAll(); super.onPause(); }
 
     @Override public void onCreate(android.os.Bundle state) {
@@ -121,6 +138,12 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             } catch (Exception ignored) {}
         }
 
+        private float fastX() { return getWidth() * .80f; }
+        private float fastY() { return dp(38); }
+        private boolean inFastForward(float x,float y) {
+            float dx=x-fastX(), dy=y-fastY();
+            return dx*dx/(dp(58)*dp(58)) + dy*dy/(dp(24)*dp(24)) <= 1f;
+        }
         private float menuX() { return getWidth() * .5f; }
         private float menuY() { return dp(38); }
         private float stopX() { return getWidth() - dp(72); }
@@ -206,6 +229,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.drawText(editMode ? "ГОТОВО" : "МЕНЮ",menuX(),menuY()+dp(4),p);
             p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(34),menuY()-dp(17),stopX()+dp(34),menuY()+dp(17),dp(12),dp(12),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10)); c.drawText("СТОП",stopX(),menuY()+dp(4),p);
+            // The actual hold-to-fast-forward touch target is PPSSPP's native
+            // Unthrottle control beneath this transparent custom label.
+            p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(225,35,49,55));
+            c.drawRoundRect(fastX()-dp(56),fastY()-dp(20),fastX()+dp(56),fastY()+dp(20),dp(12),dp(12),p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.5f)); p.setColor(0xffffc477);
+            c.drawRoundRect(fastX()-dp(56),fastY()-dp(20),fastX()+dp(56),fastY()+dp(20),dp(12),dp(12),p);
+            p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER);
+            p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10));
+            c.drawText("» УСКОРИТЬ",fastX(),fastY()+dp(4),p);
             if(editMode) {
                 float by=dp(88), bh=dp(28), buttonW=Math.min(dp(66),getWidth()*.11f);
                 String[] tools={"СЕТКА","− РАЗМЕР","+ РАЗМЕР","ВИД","СБРОС"};
@@ -386,6 +418,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 float x=e.getX(index), y=e.getY(index);
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
+                // Let PPSSPP's native Unthrottle touch control receive this touch.
+                if(inFastForward(x,y)) return false;
                 if(externalPadConnected) return false;
                 int b=hit(x,y);
                 if (action==MotionEvent.ACTION_DOWN && b<0 && x<getWidth()*0.42f && y>getHeight()*0.42f) b=0;
@@ -687,7 +721,26 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             s=putIni(s,"Graphics","TrueColor",p.getBoolean("trueColor",true)?"True":"False");
             s=putIni(s,"Sound","GlobalVolume",String.valueOf(p.getInt("volume",8)));
             s=putIni(s,"Sound","AudioLatency",String.valueOf(p.getInt("latency",2)));
-            s=putIni(s,"Control","ShowTouchControls","False");
+            // Keep only PPSSPP's native hold-to-unthrottle target enabled. The
+            // rest of its touch overlay stays hidden; our custom pad remains visible.
+            s=putIni(s,"Control","ShowTouchControls","True");
+            s=putIni(s,"Control","ShowTouchCross","False");
+            s=putIni(s,"Control","ShowTouchCircle","False");
+            s=putIni(s,"Control","ShowTouchSquare","False");
+            s=putIni(s,"Control","ShowTouchTriangle","False");
+            s=putIni(s,"Control","ShowTouchDpad","False");
+            s=putIni(s,"Control","ShowTouchStart","False");
+            s=putIni(s,"Control","ShowTouchSelect","False");
+            s=putIni(s,"Control","ShowTouchHome","False");
+            s=putIni(s,"Control","ShowTouchLTrigger","False");
+            s=putIni(s,"Control","ShowTouchRTrigger","False");
+            s=putIni(s,"Control","ShowTouchPause","False");
+            s=putIni(s,"Control","ShowAnalogStick","False");
+            s=putIni(s,"Control","ShowRightAnalogStick","False");
+            s=putIni(s,"Control","ShowTouchUnthrottle","True");
+            s=putIni(s,"Control","UnthrottleKeyX","0.80");
+            s=putIni(s,"Control","UnthrottleKeyY","0.08");
+            s=putIni(s,"Control","UnthrottleKeyScale","0.85");
             byte[] configBytes=s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             try(FileOutputStream out=new FileOutputStream(file)){out.write(configBytes);}
             // PPSSPP builds may resolve the memstick from either app-external or
