@@ -89,6 +89,9 @@ public class GameActivity extends PpssppActivity {
             int action=e.getActionMasked(), index=e.getActionIndex(), pid=e.getPointerId(index);
             if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) {
                 float x=e.getX(index), y=e.getY(index); int b=hit(x,y);
+                // Let ordinary gameplay touches reach PPSSPP's SurfaceView.
+                // Only capture the gesture when it starts on a virtual control.
+                if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
                 if(b==0){analogPointer=pid; setAnalog(0,0);}
                 else if(b>0){held.put(pid,keys[b]);key(keys[b],true);}
                 invalidate(); return true;
