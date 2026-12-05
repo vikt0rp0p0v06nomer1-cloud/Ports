@@ -222,7 +222,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     for(float y=0;y<getHeight();y+=step)c.drawLine(0,y,getWidth(),y,p);
                 }
             }
-            if (!externalPadConnected) for (int i=0;i<labels.length;i++) {
+            if (!externalPadConnected || editMode) for (int i=0;i<labels.length;i++) {
                 if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 boolean actionTexture = i >= 5 && i <= 10;
