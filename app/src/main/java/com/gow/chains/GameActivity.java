@@ -57,6 +57,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     @Override public void onPause() { if (touchPad != null) touchPad.releaseAll(); super.onPause(); }
 
     @Override public void onCreate(android.os.Bundle state) {
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         preparePpssppConfig();
         super.onCreate(state);
         inputManager = (InputManager)getSystemService(Context.INPUT_SERVICE);
@@ -80,6 +81,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         };
         private final float[][] centers = new float[13][2];
         private final float[] sizes = new float[13];
+        // Per-action-button artwork: 0=steel, 1=etched, 2=bronze.
+        private final int[] textures = new int[13];
         private boolean editMode = false;
         private int selected = -1;
         private float dragDx, dragDy;
@@ -112,6 +115,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     centers[i][0]=(float)item.optDouble("x",centers[i][0]);
                     centers[i][1]=(float)item.optDouble("y",centers[i][1]);
                     sizes[i]=Math.max(.65f,Math.min(1.55f,(float)item.optDouble("size",1f)));
+                    textures[i]=Math.max(0,Math.min(2,item.optInt("texture",0)));
                 }
             } catch (Exception ignored) {}
         }
@@ -132,6 +136,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     item.put("x", centers[i][0]);
                     item.put("y", centers[i][1]);
                     item.put("size", sizes[i]);
+                    item.put("texture", textures[i]);
                     array.put(item);
                 }
                 getSharedPreferences("psp_layout", MODE_PRIVATE).edit()
@@ -161,12 +166,17 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 boolean actionTexture = i >= 5 && i <= 10;
                 if (actionTexture) {
                     p.setStyle(Paint.Style.FILL);
+                    int texture=textures[i];
+                    int top=texture==1?0xff555b63:(texture==2?0xff66503a:0xff45403d);
+                    int mid=texture==1?0xff202a35:(texture==2?0xff34251b:0xff171719);
+                    int edge=texture==1?0xff080d14:(texture==2?0xff120d09:0xff08090b);
                     p.setShader(new android.graphics.RadialGradient(x-r*.28f,y-r*.34f,r*1.55f,
-                            new int[]{0xff45403d,0xff171719,0xff08090b},null,android.graphics.Shader.TileMode.CLAMP));
+                            new int[]{top,mid,edge},null,android.graphics.Shader.TileMode.CLAMP));
                     c.drawCircle(x,y,r,p); p.setShader(null);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2.2f));
-                    p.setColor(editMode && selected==i ? Color.YELLOW : 0xffaaa39a); c.drawCircle(x,y,r-dp(1),p);
-                    p.setStrokeWidth(dp(1)); p.setColor(0xff7e2427); c.drawCircle(x,y,r-dp(4),p);
+                    int trim=texture==1?0xff9eb4c6:(texture==2?0xffd0a15b:0xffaaa39a);
+                    p.setColor(editMode && selected==i ? Color.YELLOW : trim); c.drawCircle(x,y,r-dp(1),p);
+                    p.setStrokeWidth(dp(1)); p.setColor(texture==1?0xff42627a:(texture==2?0xffa86d31:0xff7e2427)); c.drawCircle(x,y,r-dp(4),p);
                     p.setStyle(Paint.Style.FILL);
                     p.setShader(new android.graphics.LinearGradient(x-r,y-r,x+r,y+r,
                             new int[]{0x30ffffff,0x00ffffff,0x50000000},null,android.graphics.Shader.TileMode.CLAMP));
@@ -178,7 +188,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                         p.setStyle(Paint.Style.FILL); p.setColor(0x55d52d2d);
                         c.drawCircle(x,y,r-dp(5),p);
                     }
-                    drawActionIcon(c,i,x,y,r*(pressed ? .91f : 1f));
+                    drawActionIcon(c,i,x,y,r*(pressed ? .91f : 1f),texture);
                 } else {
                     p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(editMode?190:105,30,35,45)); c.drawCircle(x,y,r,p);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(editMode && selected==i ? Color.YELLOW : Color.argb(190,225,215,195)); c.drawCircle(x,y,r,p);
@@ -197,15 +207,16 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10)); c.drawText("СТОП",stopX(),menuY()+dp(4),p);
             if(editMode) {
                 float by=getHeight()-dp(42), bh=dp(30);
-                String[] tools={grid?"СЕТКА ВКЛ":"СЕТКА ВЫКЛ","− РАЗМЕР","+ РАЗМЕР","СБРОС"};
-                float[] cx={getWidth()*.17f,getWidth()*.40f,getWidth()*.60f,getWidth()*.83f};
+                String[] tools={"СЕТКА","− РАЗМЕР","+ РАЗМЕР","ТЕКСТУРА","СБРОС"};
+                float[] cx={getWidth()*.10f,getWidth()*.30f,getWidth()*.50f,getWidth()*.70f,getWidth()*.90f};
                 for(int j=0;j<tools.length;j++) {
-                    p.setStyle(Paint.Style.FILL); p.setColor(j==3?0xff71302c:0xff243747);
-                    c.drawRoundRect(cx[j]-dp(48),by-bh/2,cx[j]+dp(48),by+bh/2,dp(9),dp(9),p);
+                    p.setStyle(Paint.Style.FILL); p.setColor(j==4?0xff71302c:0xff243747);
+                    c.drawRoundRect(cx[j]-dp(43),by-bh/2,cx[j]+dp(43),by+bh/2,dp(9),dp(9),p);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1)); p.setColor(0xffb68b65);
-                    c.drawRoundRect(cx[j]-dp(48),by-bh/2,cx[j]+dp(48),by+bh/2,dp(9),dp(9),p);
-                    p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextSize(dp(10));
-                    c.drawText(tools[j],cx[j],by+dp(4),p);
+                    c.drawRoundRect(cx[j]-dp(43),by-bh/2,cx[j]+dp(43),by+bh/2,dp(9),dp(9),p);
+                    p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextSize(dp(9));
+                    String caption=j==0?(grid?"СЕТКА ✓":"СЕТКА ×"):(j==3&&selected>=5&&selected<=10?tools[j]+" "+(textures[selected]+1)+"/3":tools[j]);
+                    c.drawText(caption,cx[j],by+dp(4),p);
                 }
                 p.setColor(Color.WHITE); p.setTextSize(dp(11));
                 String selectedName=selected>=0?labels[selected]+"  •  "+Math.round(sizes[selected]*100)+"%":"Выбери кнопку и перетащи";
@@ -214,7 +225,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         }
 
         // Restrained, game-style monochrome action pictograms with a single red accent.
-        private void drawActionIcon(Canvas c,int index,float x,float y,float r) {
+        private void drawActionIcon(Canvas c,int index,float x,float y,float r,int texture) {
             c.save();
             c.translate(x,y);
             float scale=r/27f;
@@ -222,7 +233,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xffe7e3dc);
+            p.setColor(texture==1?0xffd5e2ec:(texture==2?0xffffd28a:0xffe7e3dc));
             if(index==5) { // Guard: solid shield
                 android.graphics.Path a=new android.graphics.Path();
                 a.moveTo(0,-17); a.lineTo(13,-11); a.lineTo(11,5);
@@ -317,10 +328,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     float tx=e.getX(), ty=e.getY(), toolbarY=getHeight()-dp(42);
                     if (inMenu(tx,ty)) { saveLayout(); editMode=false; selected=-1; invalidate(); return true; }
                     if (Math.abs(ty-toolbarY)<dp(24)) {
-                        if(tx<getWidth()*.29f) grid=!grid;
-                        else if(tx<getWidth()*.50f && selected>=0) sizes[selected]=Math.max(.65f,sizes[selected]-.10f);
-                        else if(tx<getWidth()*.72f && selected>=0) sizes[selected]=Math.min(1.55f,sizes[selected]+.10f);
-                        else if(tx>=getWidth()*.72f) { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;} selected=-1; }
+                        if(tx<getWidth()*.20f) grid=!grid;
+                        else if(tx<getWidth()*.40f && selected>=0) sizes[selected]=Math.max(.65f,sizes[selected]-.10f);
+                        else if(tx<getWidth()*.60f && selected>=0) sizes[selected]=Math.min(1.55f,sizes[selected]+.10f);
+                        else if(tx<getWidth()*.80f && selected>=5 && selected<=10) textures[selected]=(textures[selected]+1)%3;
+                        else if(tx>=getWidth()*.80f) { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} selected=-1; }
                         saveLayout(); invalidate(); return true;
                     }
                     selected=hit(tx,ty);
