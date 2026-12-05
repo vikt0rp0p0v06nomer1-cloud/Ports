@@ -1,4 +1,4 @@
-name: Build God of War Chains APK
+name: Build God of War + Call of Duty PSP APKs
 on:
   push:
     branches: [ main ]
@@ -84,10 +84,15 @@ jobs:
           done
           test -f app/src/main/jniLibs/arm64-v8a/libppsspp_jni.so
           find app/src/main/jniLibs -type f -name '*.so' -print
-      - name: Build launcher APK
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Build both game launchers
+        run: gradle --no-daemon :app:assembleGowDebug :app:assembleCodDebug
       - uses: actions/upload-artifact@v4
         with:
           name: GodOfWar-Chains-Launcher
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/gow/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CallOfDuty-RoadsToVictory-Launcher
+          path: app/build/outputs/apk/cod/debug/*.apk
           if-no-files-found: error
