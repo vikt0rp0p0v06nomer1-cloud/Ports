@@ -80,14 +80,28 @@ class MainActivity : Activity() {
                 }
             }
         }
-        return candidates.sortedWith(compareBy<DocumentFile> {
-            when (it.name?.substringAfterLast('.')?.lowercase()) {
-                "iso" -> 0
-                "cso" -> 1
-                "pbp" -> 2
-                else -> 3
+        // Prefer the requested God of War title if the selected folder contains
+        // several PSP images; otherwise use a predictable ISO/CSO/PBP priority.
+        fun titleRank(file: DocumentFile): Int {
+            val name = file.name?.lowercase() ?: return 10
+            return when {
+                "chains of olympus" in name || "chainsof olympus" in name -> 0
+                "god of war" in name || "god_of_war" in name || "gow" in name -> 1
+                else -> 10
             }
-        }.thenBy { it.name ?: "" }).firstOrNull()?.uri
+        }
+        return candidates.sortedWith(
+            compareBy<DocumentFile> { titleRank(it) }
+                .thenBy {
+                    when (it.name?.substringAfterLast('.')?.lowercase()) {
+                        "iso" -> 0
+                        "cso" -> 1
+                        "pbp" -> 2
+                        else -> 3
+                    }
+                }
+                .thenBy { it.name ?: "" }
+        ).firstOrNull()?.uri
     }
 
     @Deprecated("Deprecated in Android API but supported for SAF result compatibility")
