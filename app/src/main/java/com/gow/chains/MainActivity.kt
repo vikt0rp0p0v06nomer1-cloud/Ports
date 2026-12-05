@@ -25,8 +25,12 @@ class MainActivity : Activity() {
         selectedGame = getSharedPreferences("game", MODE_PRIVATE)
             .getString("uri", null)?.let { Uri.parse(it) }
 
-        // No launcher screen: show the requested intro, then continue straight into the game.
-        playIntroThenContinue()
+        // The shared GoW intro is intentionally skipped in the Call of Duty build.
+        if (org.ppsspp.ppsspp.BuildConfig.IS_COD) {
+            if (selectedGame != null) launchGame() else openFolderPicker()
+        } else {
+            playIntroThenContinue()
+        }
     }
 
     private fun playIntroThenContinue() {
@@ -81,14 +85,21 @@ class MainActivity : Activity() {
                 }
             }
         }
-        // Prefer the requested God of War title if the selected folder contains
-        // several PSP images; otherwise use a predictable ISO/CSO/PBP priority.
+        // Prefer this build's game when a selected folder contains multiple PSP images.
         fun titleRank(file: DocumentFile): Int {
             val name = file.name?.lowercase() ?: return 10
-            return when {
-                "chains of olympus" in name || "chainsof olympus" in name -> 0
-                "god of war" in name || "god_of_war" in name || "gow" in name -> 1
-                else -> 10
+            return if (org.ppsspp.ppsspp.BuildConfig.IS_COD) {
+                when {
+                    "roads to victory" in name || "roadstovictory" in name -> 0
+                    "call of duty" in name || "callofduty" in name -> 1
+                    else -> 10
+                }
+            } else {
+                when {
+                    "chains of olympus" in name || "chainsof olympus" in name -> 0
+                    "god of war" in name || "god_of_war" in name || "gow" in name -> 1
+                    else -> 10
+                }
             }
         }
         return candidates.sortedWith(
