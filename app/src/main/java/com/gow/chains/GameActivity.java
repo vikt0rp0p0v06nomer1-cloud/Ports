@@ -96,6 +96,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT
         };
         private final String[] labels = {"ANALOG","↑","↓","←","→","L","R","△","○","×","□","START","SELECT"};
+        private final String[] editorNames = {"АНАЛОГ","ВВЕРХ","ВНИЗ","ВЛЕВО","ВПРАВО","БЛОК","УКЛОН","СИЛЬНАЯ АТАКА","ЗАХВАТ","ПРЫЖОК","ОБЫЧНАЯ АТАКА","СТАРТ","ВЫБОР"};
         private int analogPointer = -1;
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
@@ -221,7 +222,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     c.drawText(caption,cx[j],by+dp(3),p);
                 }
                 p.setColor(Color.WHITE); p.setTextSize(dp(10));
-                String selectedName=selected>=0?("ВЫБРАНО: "+labels[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ВИД "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ И ПЕРЕТАЩИ ЕЁ";
+                String selectedName=selected>=0?("ВЫБРАНО: "+editorNames[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ И ПЕРЕТАЩИ ЕЁ";
                 c.drawText(selectedName,getWidth()/2f,dp(61),p);
             }
         }
