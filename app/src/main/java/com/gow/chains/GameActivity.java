@@ -437,6 +437,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             return -1;
         }
         private int hit(float x,float y) {
+            if(editMode && org.ppsspp.ppsspp.BuildConfig.IS_COD && inSwipeActionZone(x,y)) return 13;
             int best=-1; float dist=Float.MAX_VALUE;
             for(int i=0;i<centers.length;i++) {
                 if(org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
