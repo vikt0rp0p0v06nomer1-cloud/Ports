@@ -279,7 +279,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         addSetting(content,values,"textureScale","Масштабирование текстур",0,5,prefs.getInt("textureScale",0),new String[]{"Выкл.","2×","3×","4×","5×","6×"});
         addSetting(content,values,"textureType","Алгоритм масштабирования",0,3,prefs.getInt("textureType",0),new String[]{"xBRZ","Hybrid","Bicubic","Hybrid + Bicubic"});
         addSetting(content,values,"msaa","Сглаживание MSAA",0,4,prefs.getInt("msaa",0),new String[]{"Выкл.","2×","4×","8×","16×"});
-        addSetting(content,values,"depth","Качество глубины",0,2,prefs.getInt("depth",2),new String[]{"Низкое","Обычное","Высокое"});
 
         addSection(content,"ПРОИЗВОДИТЕЛЬНОСТЬ");
         addSetting(content,values,"frameskip","Пропуск кадров",0,4,prefs.getInt("frameskip",0),new String[]{"Выкл.","1","2","3","4"});
