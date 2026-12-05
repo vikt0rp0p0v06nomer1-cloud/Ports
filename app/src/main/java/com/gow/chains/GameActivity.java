@@ -383,10 +383,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             getSharedPreferences("gow_states", MODE_PRIVATE).edit().putInt("slot", saveSlot[0]).apply();
         };
         View.OnClickListener changeSlot = v -> {
-            int old = saveSlot[0];
-            saveSlot[0] = (saveSlot[0] + (v == prevSlot ? 4 : 1)) % 5;
-            int steps = (saveSlot[0] - old + 5) % 5;
-            for (int i = 0; i < steps; i++) sendPpssppHotkey(KeyEvent.KEYCODE_F3);
+            boolean previous = v == prevSlot;
+            saveSlot[0] = (saveSlot[0] + (previous ? 4 : 1)) % 5;
+            sendPpssppHotkey(previous ? KeyEvent.KEYCODE_F1 : KeyEvent.KEYCODE_F3);
             refreshSlot.run();
         };
         prevSlot.setOnClickListener(changeSlot);
