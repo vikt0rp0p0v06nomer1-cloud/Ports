@@ -126,9 +126,11 @@ class MainActivity : Activity() {
         if (launchStarted) return
         val uri = selectedGame ?: run { openFolderPicker(); return }
         launchStarted = true
-        val intent = Intent().apply {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
             setClassName(packageName, "com.gow.chains.GameActivity")
-            data = uri
+            addCategory(Intent.CATEGORY_DEFAULT)
+            setDataAndType(uri, "application/octet-stream")
+            clipData = android.content.ClipData.newRawUri("PSP game image", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
