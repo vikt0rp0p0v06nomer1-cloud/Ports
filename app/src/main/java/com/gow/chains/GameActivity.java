@@ -35,9 +35,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private boolean externalPadConnected = false;
 
     private void preparePpssppConfig() {
-        android.content.SharedPreferences prefs = getSharedPreferences("gow_audio_video", MODE_PRIVATE);
-        writeCustomSettings(prefs.getInt("resolution",1), prefs.getInt("frameskip",0),
-                prefs.getInt("volume",8), prefs.getInt("latency",2));
+        writeCustomSettings();
     }
 
     private void refreshGamepadState() {
@@ -262,40 +260,120 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
     private void showStopSettings() {
         NativeApp.pause();
-        final int[] resolution = {getSharedPreferences("gow_audio_video", MODE_PRIVATE).getInt("resolution", 1)};
-        final int[] frameskip = {getSharedPreferences("gow_audio_video", MODE_PRIVATE).getInt("frameskip", 0)};
-        final int[] volume = {getSharedPreferences("gow_audio_video", MODE_PRIVATE).getInt("volume", 8)};
-        final int[] latency = {getSharedPreferences("gow_audio_video", MODE_PRIVATE).getInt("latency", 2)};
-        LinearLayout panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(28,22,28,12);
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff182b3b,0xff07131f}); bg.setCornerRadius(24); panel.setBackground(bg);
-        TextView title = new TextView(this); title.setText("CHAINS OF OLYMPUS  •  ПАУЗА"); title.setTextColor(0xffffd18a); title.setTextSize(18); title.setTypeface(Typeface.DEFAULT_BOLD); panel.addView(title);
-        TextView subtitle = new TextView(this); subtitle.setText("НАСТРОЙКИ ИЗОБРАЖЕНИЯ И ЗВУКА"); subtitle.setTextColor(Color.WHITE); subtitle.setPadding(0,10,0,8); panel.addView(subtitle);
-        addSetting(panel,"Разрешение рендера  •  "+(resolution[0]+1)+"×",1,3,resolution[0],v->{resolution[0]=v;});
-        addSetting(panel,"Пропуск кадров  •  "+frameskip[0],0,3,frameskip[0],v->{frameskip[0]=v;});
-        addSetting(panel,"Громкость  •  "+(volume[0]*10)+"%",0,10,volume[0],v->{volume[0]=v;});
-        addSetting(panel,"Задержка звука  •  "+latency[0],0,4,latency[0],v->{latency[0]=v;});
-        AlertDialog dialog = new AlertDialog.Builder(this).setView(panel).setNegativeButton("ПРОДОЛЖИТЬ",(d,w)->NativeApp.resume()).setPositiveButton("СОХРАНИТЬ",(d,w)->{
-            getSharedPreferences("gow_audio_video",MODE_PRIVATE).edit().putInt("resolution",resolution[0]).putInt("frameskip",frameskip[0]).putInt("volume",volume[0]).putInt("latency",latency[0]).apply();
-            writeCustomSettings(resolution[0],frameskip[0],volume[0],latency[0]);
-            new AlertDialog.Builder(this).setTitle("НАСТРОЙКИ СОХРАНЕНЫ").setMessage("Параметры рендера и аудио записаны в профиль игры. Полностью перезапусти игру, чтобы применить их.").setPositiveButton("ПОНЯТНО",(a,b)->NativeApp.resume()).show();
-        }).create();
+        final android.content.SharedPreferences prefs = getSharedPreferences("gow_audio_video", MODE_PRIVATE);
+        final java.util.Map<String,Integer> values = new java.util.HashMap<>();
+        final java.util.Map<String,Boolean> toggles = new java.util.HashMap<>();
+        LinearLayout content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(24,20,24,16);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xff1b3042,0xff08131f}); bg.setCornerRadius(22); content.setBackground(bg);
+        TextView title = new TextView(this); title.setText("GOD OF WAR  •  ПАУЗА");
+        title.setTextColor(0xffffd18a); title.setTextSize(20); title.setTypeface(Typeface.DEFAULT_BOLD); content.addView(title);
+        TextView hint = new TextView(this); hint.setText("РАСШИРЕННЫЕ НАСТРОЙКИ ГРАФИКИ");
+        hint.setTextColor(0xffeeeeee); hint.setTextSize(12); hint.setPadding(0,8,0,12); content.addView(hint);
+
+        addSection(content,"КАЧЕСТВО ИЗОБРАЖЕНИЯ");
+        addSetting(content,values,"resolution","Внутреннее разрешение PSP",1,5,prefs.getInt("resolution",1),new String[]{"1×","2×","3×","4×","5×"});
+        addSetting(content,values,"anisotropy","Анизотропная фильтрация",0,4,prefs.getInt("anisotropy",0),new String[]{"Выкл.","2×","4×","8×","16×"});
+        addSetting(content,values,"textureFilter","Фильтрация текстур",0,3,prefs.getInt("textureFilter",1),new String[]{"Авто","Ближайшая","Линейная","Макс. качество"});
+        addSetting(content,values,"textureScale","Масштабирование текстур",0,5,prefs.getInt("textureScale",0),new String[]{"Выкл.","2×","3×","4×","5×","6×"});
+        addSetting(content,values,"textureType","Алгоритм масштабирования",0,3,prefs.getInt("textureType",0),new String[]{"xBRZ","Hybrid","Bicubic","Hybrid + Bicubic"});
+        addSetting(content,values,"msaa","Сглаживание MSAA",0,4,prefs.getInt("msaa",0),new String[]{"Выкл.","2×","4×","8×","16×"});
+        addSetting(content,values,"depth","Качество глубины",0,2,prefs.getInt("depth",2),new String[]{"Низкое","Обычное","Высокое"});
+
+        addSection(content,"ПРОИЗВОДИТЕЛЬНОСТЬ");
+        addSetting(content,values,"frameskip","Пропуск кадров",0,4,prefs.getInt("frameskip",0),new String[]{"Выкл.","1","2","3","4"});
+        addSetting(content,values,"backend","Графический API",0,1,prefs.getInt("backend",0),new String[]{"OpenGL","Vulkan"});
+        addSetting(content,values,"buffer","Буфер команд GPU",0,2,prefs.getInt("buffer",1),new String[]{"Без буфера","1 кадр","2 кадра"});
+        addSetting(content,values,"volume","Громкость",0,10,prefs.getInt("volume",8),new String[]{"0%","10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"});
+        addSetting(content,values,"latency","Задержка звука",0,4,prefs.getInt("latency",2),new String[]{"Минимальная","Низкая","Средняя","Высокая","Макс."});
+
+        addSection(content,"ДОПОЛНИТЕЛЬНАЯ ОБРАБОТКА");
+        addToggle(content,toggles,"autoFrameskip","Автоматический пропуск кадров",prefs.getBoolean("autoFrameskip",false));
+        addToggle(content,toggles,"vsync","Вертикальная синхронизация",prefs.getBoolean("vsync",false));
+        addToggle(content,toggles,"mipmaps","Mipmapping текстур",prefs.getBoolean("mipmaps",true));
+        addToggle(content,toggles,"deposterize","Устранение цветовых полос",prefs.getBoolean("deposterize",false));
+        addToggle(content,toggles,"smart2d","Умная фильтрация 2D",prefs.getBoolean("smart2d",false));
+        addToggle(content,toggles,"highDepth","Высокоточная глубина",prefs.getBoolean("highDepth",true));
+        addToggle(content,toggles,"hardwareTransform","Аппаратная обработка геометрии",prefs.getBoolean("hardwareTransform",true));
+        addToggle(content,toggles,"softwareSkinning","Программная обработка скелета",prefs.getBoolean("softwareSkinning",true));
+        addToggle(content,toggles,"skipBufferEffects","Пропуск эффектов буфера (быстрее, возможны артефакты)",prefs.getBoolean("skipBufferEffects",false));
+        addToggle(content,toggles,"trueColor","Полная точность цвета",prefs.getBoolean("trueColor",true));
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true); scroll.setBackgroundColor(Color.TRANSPARENT); scroll.addView(content);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(scroll)
+            .setNegativeButton("ПРОДОЛЖИТЬ",(d,w)->NativeApp.resume())
+            .setPositiveButton("СОХРАНИТЬ",(d,w)->{
+                android.content.SharedPreferences.Editor edit=prefs.edit();
+                for(java.util.Map.Entry<String,Integer> e:values.entrySet()) edit.putInt(e.getKey(),e.getValue());
+                for(java.util.Map.Entry<String,Boolean> e:toggles.entrySet()) edit.putBoolean(e.getKey(),e.getValue());
+                edit.apply(); writeCustomSettings();
+                new AlertDialog.Builder(this).setTitle("ПРОФИЛЬ СОХРАНЁН")
+                    .setMessage("Настройки записаны в профиль God of War. Графические параметры применятся после перезапуска игры.")
+                    .setPositiveButton("ПОНЯТНО",(a,b)->NativeApp.resume()).show();
+            }).create();
         dialog.setOnCancelListener(d->NativeApp.resume()); dialog.show();
     }
 
-    private interface ValueChanged { void change(int value); }
-    private void addSetting(LinearLayout panel,String label,int min,int max,int value,ValueChanged changed) {
-        TextView text = new TextView(this); text.setText(label); text.setTextColor(Color.WHITE); text.setPadding(0,12,0,0); panel.addView(text);
-        SeekBar bar = new SeekBar(this); bar.setMax(max-min); bar.setProgress(value-min); bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){ public void onProgressChanged(SeekBar s,int p,boolean user){changed.change(p+min); text.setText(label.substring(0,label.indexOf("  •"))+"  •  "+(p+min));} public void onStartTrackingTouch(SeekBar s){} public void onStopTrackingTouch(SeekBar s){} }); panel.addView(bar);
+    private void addSection(LinearLayout panel,String name) {
+        TextView t=new TextView(this); t.setText(name); t.setTextColor(0xffffb45e);
+        t.setTextSize(13); t.setTypeface(Typeface.DEFAULT_BOLD); t.setPadding(0,18,0,4); panel.addView(t);
+        View line=new View(this); line.setBackgroundColor(0xff9a543d);
+        panel.addView(line,new LinearLayout.LayoutParams(-1,dpStatic(1)));
+    }
+    private int dpStatic(float v){return (int)(v*getResources().getDisplayMetrics().density);}
+    private void addSetting(LinearLayout panel,java.util.Map<String,Integer> values,String key,String name,
+            int min,int max,int initial,String[] labels) {
+        final int[] current={Math.max(min,Math.min(max,initial))};
+        TextView label=new TextView(this); label.setTextColor(Color.WHITE); label.setTextSize(14);
+        label.setText(name+"  •  "+labels[current[0]-min]); label.setPadding(0,10,0,0); panel.addView(label);
+        SeekBar seek=new SeekBar(this); seek.setMax(max-min); seek.setProgress(current[0]-min);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar s,int p,boolean user){current[0]=p+min;label.setText(name+"  •  "+labels[p]);values.put(key,current[0]);}
+            public void onStartTrackingTouch(SeekBar s){} public void onStopTrackingTouch(SeekBar s){}
+        }); panel.addView(seek); values.put(key,current[0]);
+    }
+    private void addToggle(LinearLayout panel,java.util.Map<String,Boolean> values,String key,String name,boolean initial) {
+        android.widget.Switch sw=new android.widget.Switch(this); sw.setText(name); sw.setTextColor(Color.WHITE);
+        sw.setTextSize(13); sw.setPadding(0,5,0,5); sw.setChecked(initial);
+        sw.setOnCheckedChangeListener((v,checked)->values.put(key,checked)); panel.addView(sw); values.put(key,initial);
     }
 
-    private void writeCustomSettings(int resolution,int frameskip,int volume,int latency) {
+    private void writeCustomSettings() {
+        android.content.SharedPreferences p=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
         try {
-            File dir=new File(getFilesDir(),"PSP/SYSTEM"); if(!dir.exists())dir.mkdirs(); File file=new File(dir,"ppsspp.ini");
-            String old=""; if(file.isFile()){byte[] data=new byte[(int)Math.min(file.length(),1024*1024)]; try(FileInputStream in=new FileInputStream(file)){int n=in.read(data); if(n>0)old=new String(data,0,n,java.nio.charset.StandardCharsets.UTF_8);}}
-            String updated=putIni(old,"Graphics","InternalResolution",String.valueOf(resolution+1)); updated=putIni(updated,"Graphics","FrameSkip",String.valueOf(frameskip)); updated=putIni(updated,"Audio","GlobalVolume",String.valueOf(volume)); updated=putIni(updated,"Audio","AudioLatency",String.valueOf(latency)); updated=putIni(updated,"Control","ShowTouchControls","False");
-            try(FileOutputStream out=new FileOutputStream(file)){out.write(updated.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            File dir=new File(getFilesDir(),"PSP/SYSTEM"); if(!dir.exists())dir.mkdirs();
+            File file=new File(dir,"ppsspp.ini"); String old="";
+            if(file.isFile()){byte[] data=new byte[(int)Math.min(file.length(),1024*1024)];
+                try(FileInputStream in=new FileInputStream(file)){int n=in.read(data);if(n>0)old=new String(data,0,n,java.nio.charset.StandardCharsets.UTF_8);}}
+            String s=old;
+            s=putIni(s,"Graphics","InternalResolution",String.valueOf(p.getInt("resolution",1)));
+            s=putIni(s,"Graphics","AnisotropyLevel",String.valueOf(p.getInt("anisotropy",0)));
+            s=putIni(s,"Graphics","TextureFiltering",String.valueOf(p.getInt("textureFilter",1)));
+            s=putIni(s,"Graphics","TexScalingLevel",String.valueOf(p.getInt("textureScale",0)));
+            s=putIni(s,"Graphics","TexScalingType",String.valueOf(p.getInt("textureType",0)));
+            s=putIni(s,"Graphics","MultiSampleLevel",String.valueOf(p.getInt("msaa",0)));
+            s=putIni(s,"Graphics","HighQualityDepth",p.getBoolean("highDepth",true)?"True":"False");
+            s=putIni(s,"Graphics","FrameSkip",String.valueOf(p.getInt("frameskip",0)));
+            s=putIni(s,"Graphics","GPUBackend",String.valueOf(p.getInt("backend",0)==1?3:0));
+            s=putIni(s,"Graphics","InflightFrames",String.valueOf(p.getInt("buffer",1)));
+            s=putIni(s,"Graphics","AutoFrameSkip",p.getBoolean("autoFrameskip",false)?"True":"False");
+            s=putIni(s,"Graphics","VSyncInterval",p.getBoolean("vsync",false)?"True":"False");
+            s=putIni(s,"Graphics","MipMap",p.getBoolean("mipmaps",true)?"True":"False");
+            s=putIni(s,"Graphics","TexDeposterize",p.getBoolean("deposterize",false)?"True":"False");
+            s=putIni(s,"Graphics","Smart2DTexFiltering",p.getBoolean("smart2d",false)?"True":"False");
+            s=putIni(s,"Graphics","HardwareTransform",p.getBoolean("hardwareTransform",true)?"True":"False");
+            s=putIni(s,"Graphics","SoftwareSkinning",p.getBoolean("softwareSkinning",true)?"True":"False");
+            s=putIni(s,"Graphics","SkipBufferEffects",p.getBoolean("skipBufferEffects",false)?"True":"False");
+            s=putIni(s,"Graphics","TrueColor",p.getBoolean("trueColor",true)?"True":"False");
+            s=putIni(s,"Sound","GlobalVolume",String.valueOf(p.getInt("volume",8)));
+            s=putIni(s,"Sound","AudioLatency",String.valueOf(p.getInt("latency",2)));
+            s=putIni(s,"Control","ShowTouchControls","False");
+            try(FileOutputStream out=new FileOutputStream(file)){out.write(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
         } catch(Exception ignored) {}
     }
+
     private String putIni(String source,String section,String key,String value) {
         String[] lines=source.split("\\r?\\n"); StringBuilder out=new StringBuilder(); boolean in=false,foundSection=false,foundKey=false;
         for(String line:lines){String t=line.trim(); if(t.startsWith("[")&&t.endsWith("]")){if(in&&!foundKey){out.append(key).append(" = ").append(value).append('\n');foundKey=true;} in=t.equalsIgnoreCase("["+section+"]"); if(in)foundSection=true;}
