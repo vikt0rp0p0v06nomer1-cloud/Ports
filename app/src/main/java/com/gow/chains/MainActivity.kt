@@ -92,14 +92,6 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API but supported for SAF result compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == pickIntro && resultCode == RESULT_OK) {
-            data?.data?.let { uri ->
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                getSharedPreferences("intro_video", MODE_PRIVATE).edit().putString("uri", uri.toString()).apply()
-                Toast.makeText(this, "Видео сохранено — будет показываться при открытии приложения", Toast.LENGTH_LONG).show()
-                playIntro(uri)
-            }
-        }
         if (requestCode == pick && resultCode == RESULT_OK) {
             data?.data?.let { uri ->
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
