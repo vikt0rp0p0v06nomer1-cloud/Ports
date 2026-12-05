@@ -6,9 +6,38 @@ on:
 permissions:
   contents: read
 jobs:
+  build-ppsspp:
+    name: Build native PPSSPP emulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Build official PPSSPP Android app
+        run: |
+          sed -i 's/compileSdk = 37/compileSdk = 35/; s/targetSdk = 37/targetSdk = 35/' third_party/ppsspp/android/build.gradle.kts
+          cd third_party/ppsspp
+          ./gradlew --no-daemon -PANDROID_VERSION_CODE=10000 -PANDROID_VERSION_NAME=1.0.0 :android:assembleNormalDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GodOfWar-Chains-PPSSPP-Engine
+          path: third_party/ppsspp/android/build/outputs/apk/normal/debug/*.apk
+          if-no-files-found: error
+
   build-launcher:
+    name: Build launcher with bundled PPSSPP native libraries
     needs: build-ppsspp
-    name: Build launcher shell
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,93 +54,28 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-      - name: Download the verified PPSSPP engine APK
+      - name: Download PPSSPP build artifact
         uses: actions/download-artifact@v4
         with:
           name: GodOfWar-Chains-PPSSPP-Engine
           path: engine-apk
-      - name: Embed PPSSPP native libraries in the launcher package
+      - name: Extract native libraries into the app
         run: |
           set -euo pipefail
           mkdir -p app/src/main/jniLibs
           APK="$(find engine-apk -name '*.apk' -print -quit)"
           test -n "$APK"
-          unzip -Z1 "$APK" | grep -E '^lib/[^/]+/[^/]+\\.so      - uses: actions/upload-artifact@v4
-        with:
-          name: GodOfWar-Chains-Launcher
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-  build-ppsspp:
-    name: Build native PPSSPP emulator
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.9.2'
-      - name: Install Android SDK, NDK and CMake
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
-      - name: Build official PPSSPP Android app
-        run: |
-          # Build the official native core against the stable SDK on hosted runners.
-          sed -i 's/compileSdk = 37/compileSdk = 35/; s/targetSdk = 37/targetSdk = 35/' third_party/ppsspp/android/build.gradle.kts
-          cd third_party/ppsspp
-          ./gradlew --no-daemon -PANDROID_VERSION_CODE=10000 -PANDROID_VERSION_NAME=1.0.0 :android:assembleNormalDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GodOfWar-Chains-PPSSPP-Engine
-          path: third_party/ppsspp/android/build/outputs/apk/normal/debug/*.apk
-          if-no-files-found: error
- | while read -r entry; do
+          unzip -Z1 "$APK" | grep -E '^lib/[^/]+/[^/]+[.]so$' | while read -r entry; do
             abi="$(echo "$entry" | cut -d/ -f2)"
             mkdir -p "app/src/main/jniLibs/$abi"
             unzip -p "$APK" "$entry" > "app/src/main/jniLibs/$abi/$(basename "$entry")"
           done
           test -f app/src/main/jniLibs/arm64-v8a/libppsspp_jni.so
           find app/src/main/jniLibs -type f -name '*.so' -print
-      - name: Build launcher APK with embedded native engine libraries
+      - name: Build launcher APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: GodOfWar-Chains-Launcher
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-  build-ppsspp:
-    name: Build native PPSSPP emulator
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.9.2'
-      - name: Install Android SDK, NDK and CMake
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
-      - name: Build official PPSSPP Android app
-        run: |
-          # Build the official native core against the stable SDK on hosted runners.
-          sed -i 's/compileSdk = 37/compileSdk = 35/; s/targetSdk = 37/targetSdk = 35/' third_party/ppsspp/android/build.gradle.kts
-          cd third_party/ppsspp
-          ./gradlew --no-daemon -PANDROID_VERSION_CODE=10000 -PANDROID_VERSION_NAME=1.0.0 :android:assembleNormalDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GodOfWar-Chains-PPSSPP-Engine
-          path: third_party/ppsspp/android/build/outputs/apk/normal/debug/*.apk
           if-no-files-found: error
