@@ -35,15 +35,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private boolean externalPadConnected = false;
 
     private void preparePpssppConfig() {
-        try {
-            File dir = new File(getFilesDir(), "PSP/SYSTEM");
-            if (!dir.exists()) dir.mkdirs();
-            File ini = new File(dir, "ppsspp.ini");
-            Properties p = new Properties();
-            if (ini.isFile()) try (FileInputStream in = new FileInputStream(ini)) { p.load(in); }
-            p.setProperty("Control.ShowTouchControls", "False");
-            try (FileOutputStream out = new FileOutputStream(ini)) { p.store(out, "Chains of Olympus custom profile"); }
-        } catch (Exception ignored) {}
+        android.content.SharedPreferences prefs = getSharedPreferences("gow_audio_video", MODE_PRIVATE);
+        writeCustomSettings(prefs.getInt("resolution",1), prefs.getInt("frameskip",0),
+                prefs.getInt("volume",8), prefs.getInt("latency",2));
     }
 
     private void refreshGamepadState() {
@@ -102,6 +96,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private int analogPointer = -1;
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
+        private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
 
         TouchPad() {
             super(GameActivity.this);
@@ -160,7 +155,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 }
             }
             if (!externalPadConnected) for (int i=0;i<labels.length;i++) {
-                float x=centers[i][0]*getWidth(), y=centers[i][1]*getHeight(), r=radius(i);
+                float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(editMode?190:105,30,35,45)); c.drawCircle(x,y,r,p);
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(editMode && selected==i ? Color.YELLOW : Color.argb(190,225,215,195)); c.drawCircle(x,y,r,p);
                 p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -236,30 +231,33 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) {
                 float x=e.getX(index), y=e.getY(index);
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
+                if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
+                if(externalPadConnected) return false;
                 int b=hit(x,y);
+                if (action==MotionEvent.ACTION_DOWN && x<getWidth()*0.42f && y>getHeight()*0.42f) b=0;
                 // Pass ordinary gameplay touches through to PPSSPP's rendering surface.
                 if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
-                if(b==0){analogPointer=pid; setAnalog(0,0);}
+                if(b==0){analogPointer=pid; dynamicBaseX=x; dynamicBaseY=y; setAnalog(0,0);}
                 else if(b>0){held.put(pid,keys[b]);key(keys[b],true);}
                 invalidate(); return true;
             }
             if(action==MotionEvent.ACTION_MOVE) {
                 if(analogPointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==analogPointer) {
-                    float dx=(e.getX(i)-centers[0][0]*getWidth())/radius(0);
-                    float dy=(e.getY(i)-centers[0][1]*getHeight())/radius(0);
+                    float dx=(e.getX(i)-dynamicBaseX)/radius(0);
+                    float dy=(e.getY(i)-dynamicBaseY)/radius(0);
                     setAnalog(dx,dy);
                 }
                 return true;
             }
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL) {
                 if(action==MotionEvent.ACTION_CANCEL){releaseAll();return true;}
-                if(analogPointer==pid){analogPointer=-1;clearAnalog();}
+                if(analogPointer==pid){analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
                 Integer k=held.remove(pid); if(k!=null)key(k,false);
                 invalidate(); return true;
             }
             return true;
         }
-        void releaseAll(){for(Integer k:held.values())key(k,false);held.clear();analogPointer=-1;clearAnalog();}
+        void releaseAll(){for(Integer k:held.values())key(k,false);held.clear();analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
     }
 
     private void showStopSettings() {
