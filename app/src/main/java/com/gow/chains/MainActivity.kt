@@ -118,19 +118,16 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Сначала выберите ISO / CSO / PBP", Toast.LENGTH_SHORT).show()
             return
         }
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "*/*")
+        // Start the PPSSPP Activity packaged in this APK. Never resolve an external ACTION_VIEW handler.
+        val intent = Intent().apply {
+            setClassName(packageName, "org.ppsspp.ppsspp.PpssppActivity")
+            data = uri
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        if (intent.resolveActivity(packageManager) != null) {
-            try { startActivity(intent) } catch (e: Exception) {
-                Toast.makeText(this, "Не удалось открыть игру: " + e.message, Toast.LENGTH_LONG).show()
-            }
-        } else {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("PPSSPP не найден")
-                .setMessage("Образ сохранён. Установите PPSSPP для проверки запуска. Встроенное ядро пока собирается отдельно.")
-                .setPositiveButton("Понятно", null).show()
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Не удалось запустить встроенный движок: " + e.message, Toast.LENGTH_LONG).show()
         }
     }
 
