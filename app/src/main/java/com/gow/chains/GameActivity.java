@@ -659,8 +659,14 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 try(FileInputStream in=new FileInputStream(file)){int n=in.read(data);if(n>0)old=new String(data,0,n,java.nio.charset.StandardCharsets.UTF_8);}}
             String s=old;
             s=putIni(s,"Graphics","InternalResolution",String.valueOf(p.getInt("resolution",1)));
-            s=putIni(s,"Graphics","DisplayStretch",p.getBoolean("stretch",false)?"True":"False");
-            s=putIni(s,"Graphics","DisplayAspectRatio",p.getBoolean("stretch",false)?"0":"-1");
+            // Display layout options live in PPSSPP's dedicated landscape block,
+            // not in [Graphics]. DisplayStretch makes the image fill the viewport.
+            // Keep the aspect ratio at its valid PSP-native default (1.0); a zero
+            // ratio is invalid and can produce broken display transforms.
+            s=putIni(s,"DisplayLayout.Landscape","DisplayStretch",p.getBoolean("stretch",false)?"True":"False");
+            s=putIni(s,"DisplayLayout.Landscape","DisplayAspectRatio","1.0");
+            s=putIni(s,"DisplayLayout.Landscape","DisplayScale","1.0");
+            s=putIni(s,"DisplayLayout.Landscape","DisplayIntegerScale","False");
             s=putIni(s,"Graphics","AnisotropyLevel",String.valueOf(p.getInt("anisotropy",0)));
             s=putIni(s,"Graphics","TextureFiltering",String.valueOf(p.getInt("textureFilter",1)));
             s=putIni(s,"Graphics","TexScalingLevel",String.valueOf(p.getInt("textureScale",0)));
