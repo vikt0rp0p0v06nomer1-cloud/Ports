@@ -21,6 +21,8 @@ class MainActivity : Activity() {
     private lateinit var info: TextView
     private lateinit var controls: PspControls
     private var editing = false
+    private var selectedGame: android.net.Uri? = null
+    private lateinit var launchButton: Button
     private val pick = 41
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,6 +43,12 @@ class MainActivity : Activity() {
             textSize = 14f; setTextColor(Color.LTGRAY); setPadding(0, 12, 0, 12)
         }
         val import = Button(this).apply { text = "ВЫБРАТЬ ОБРАЗ ИГРЫ"; setOnClickListener { openPicker() } }
+        selectedGame = getSharedPreferences("game", MODE_PRIVATE).getString("uri", null)?.let { android.net.Uri.parse(it) }
+        launchButton = Button(this).apply {
+            text = "ЗАПУСТИТЬ GOD OF WAR"
+            isEnabled = selectedGame != null
+            setOnClickListener { launchGame() }
+        }
         val edit = Button(this).apply { text = "РЕДАКТОР PSP-КНОПОК"; setOnClickListener {
             editing = !editing
             controls.editMode = editing
@@ -52,7 +60,7 @@ class MainActivity : Activity() {
             text = "Управление: левый аналог • крестовина • L/R • △ ○ × □ • START / SELECT\nПеретаскивайте кнопки в режиме редактора. Позиции сохраняются на устройстве."
             textSize = 12f; setTextColor(Color.GRAY); setPadding(0, 10, 0, 0)
         }
-        panel.addView(title); panel.addView(info); panel.addView(import); panel.addView(edit); panel.addView(note)
+        panel.addView(title); panel.addView(info); panel.addView(import); panel.addView(launchButton); panel.addView(edit); panel.addView(note)
         stage.addView(panel, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * .42f).toInt(), FrameLayout.LayoutParams.MATCH_PARENT).apply { gravity = android.view.Gravity.CENTER })
         controls = PspControls()
         stage.addView(controls, FrameLayout.LayoutParams(-1, -1))
@@ -96,9 +104,33 @@ class MainActivity : Activity() {
             data?.data?.let { uri ->
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Game image"
-                info.text = "ОБРАЗ ВЫБРАН: $name\nФайл доступен приложению. Для запуска потребуется подключённое ядро PPSSPP."
+                selectedGame = uri
+                getSharedPreferences("game", MODE_PRIVATE).edit().putString("uri", uri.toString()).apply()
+                launchButton.isEnabled = true
+                info.text = "ОБРАЗ ВЫБРАН: $name\nМожно передать файл установленному PPSSPP."
                 Toast.makeText(this, "Образ сохранён", Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    private fun launchGame() {
+        val uri = selectedGame ?: run {
+            Toast.makeText(this, "Сначала выберите ISO / CSO / PBP", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "*/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (intent.resolveActivity(packageManager) != null) {
+            try { startActivity(intent) } catch (e: Exception) {
+                Toast.makeText(this, "Не удалось открыть игру: " + e.message, Toast.LENGTH_LONG).show()
+            }
+        } else {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("PPSSPP не найден")
+                .setMessage("Образ сохранён. Установите PPSSPP для проверки запуска. Встроенное ядро пока собирается отдельно.")
+                .setPositiveButton("Понятно", null).show()
         }
     }
 
