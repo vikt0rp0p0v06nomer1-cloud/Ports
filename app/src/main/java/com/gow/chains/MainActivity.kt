@@ -22,7 +22,6 @@ class MainActivity : Activity() {
     private lateinit var controls: PspControls
     private var editing = false
     private val pick = 41
-    private val pickIntro = 42
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +41,6 @@ class MainActivity : Activity() {
             textSize = 14f; setTextColor(Color.LTGRAY); setPadding(0, 12, 0, 12)
         }
         val import = Button(this).apply { text = "ВЫБРАТЬ ОБРАЗ ИГРЫ"; setOnClickListener { openPicker() } }
-        val intro = Button(this).apply { text = "ВЫБРАТЬ ВИДЕО-ПРЕВЬЮ"; setOnClickListener { openIntroPicker() } }
         val edit = Button(this).apply { text = "РЕДАКТОР PSP-КНОПОК"; setOnClickListener {
             editing = !editing
             controls.editMode = editing
@@ -54,36 +52,34 @@ class MainActivity : Activity() {
             text = "Управление: левый аналог • крестовина • L/R • △ ○ × □ • START / SELECT\nПеретаскивайте кнопки в режиме редактора. Позиции сохраняются на устройстве."
             textSize = 12f; setTextColor(Color.GRAY); setPadding(0, 10, 0, 0)
         }
-        panel.addView(title); panel.addView(info); panel.addView(import); panel.addView(intro); panel.addView(edit); panel.addView(note)
+        panel.addView(title); panel.addView(info); panel.addView(import); panel.addView(edit); panel.addView(note)
         stage.addView(panel, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * .42f).toInt(), FrameLayout.LayoutParams.MATCH_PARENT).apply { gravity = android.view.Gravity.CENTER })
         controls = PspControls()
         stage.addView(controls, FrameLayout.LayoutParams(-1, -1))
         controls.visibility = View.GONE
         setContentView(stage)
-        getSharedPreferences("intro_video", MODE_PRIVATE).getString("uri", null)?.let { playIntro(Uri.parse(it)) }
+        playBundledIntro()
     }
 
-    private fun openIntroPicker() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE); type = "video/*"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        startActivityForResult(i, pickIntro)
-    }
-
-    private fun playIntro(uri: Uri) {
+    private fun playBundledIntro() {
         val video = VideoView(this)
         video.setBackgroundColor(Color.BLACK)
         stage.addView(video, FrameLayout.LayoutParams(-1, -1))
-        video.setVideoURI(uri)
-        video.setOnCompletionListener { stage.removeView(video) }
-        video.setOnErrorListener { _, _, _ ->
+        try {
+            val file = java.io.File(cacheDir, "intro.mp4")
+            assets.open("intro.mp4").use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+            video.setVideoPath(file.absolutePath)
+            video.setOnCompletionListener { stage.removeView(video) }
+            video.setOnErrorListener { _, _, _ ->
+                stage.removeView(video)
+                Toast.makeText(this, "Не удалось воспроизвести встроенное вступление", Toast.LENGTH_LONG).show()
+                true
+            }
+            video.setOnPreparedListener { mp -> mp.isLooping = false; video.start() }
+        } catch (e: Exception) {
             stage.removeView(video)
-            Toast.makeText(this, "Не удалось воспроизвести вступительное видео", Toast.LENGTH_LONG).show()
-            true
+            Toast.makeText(this, "Вступительное видео не найдено в ресурсах", Toast.LENGTH_LONG).show()
         }
-        video.setOnPreparedListener { mp -> mp.isLooping = false; video.start() }
-        video.start()
     }
 
     private fun openPicker() {
