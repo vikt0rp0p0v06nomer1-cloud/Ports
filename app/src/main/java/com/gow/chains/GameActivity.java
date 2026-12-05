@@ -179,60 +179,81 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
         }
 
-        // Minimal black/red/white pictograms: transparent button centers, no PSP face-button letters.
+        // Detailed black/red/white action emblems. PSP face-button letters are intentionally omitted.
         private void drawActionIcon(Canvas c,int index,float x,float y,float r) {
             c.save();
             c.translate(x,y);
             float s=r/27f;
             c.scale(s,s);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStrokeWidth(3.2f); p.setColor(Color.WHITE);
-            if(index==5) { // BLOCK: compact shield with red center ridge
+            p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+            if(index==5) { // BLOCK — armored shield
                 android.graphics.Path shield=new android.graphics.Path();
-                shield.moveTo(0,-16); shield.lineTo(13,-10); shield.lineTo(11,5);
-                shield.quadTo(8,14,0,18); shield.quadTo(-8,14,-11,5); shield.lineTo(-13,-10); shield.close();
+                shield.moveTo(0,-19); shield.lineTo(15,-12); shield.lineTo(13,5);
+                shield.quadTo(10,15,0,20); shield.quadTo(-10,15,-13,5); shield.lineTo(-15,-12); shield.close();
                 p.setStyle(Paint.Style.FILL); p.setColor(Color.BLACK); c.drawPath(shield,p);
-                p.setStyle(Paint.Style.STROKE); p.setColor(Color.WHITE); p.setStrokeWidth(2.4f); c.drawPath(shield,p);
-                p.setColor(0xffe12b32); p.setStrokeWidth(3.5f); c.drawLine(0,-10,0,12,p);
-                p.setStrokeWidth(2.2f); c.drawLine(-7,-7,0,-3,p); c.drawLine(0,-3,7,-7,p);
-            } else if(index==6) { // ROLL: curved motion arrow
-                p.setColor(Color.WHITE); p.setStrokeWidth(3.5f);
-                c.drawArc(-13,-13,13,13,205,250,false,p);
-                p.setStyle(Paint.Style.FILL); p.setColor(0xffe12b32);
-                android.graphics.Path arrow=new android.graphics.Path(); arrow.moveTo(9,-13); arrow.lineTo(17,-12); arrow.lineTo(12,-5); arrow.close(); c.drawPath(arrow,p);
-                p.setStyle(Paint.Style.STROKE); p.setColor(Color.WHITE); p.setStrokeWidth(3);
-                c.drawArc(-9,-9,9,9,20,205,false,p);
-            } else if(index==7 || index==8) { // STRONG / NORMAL STRIKE: clenched fist
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.8f); p.setColor(Color.WHITE); c.drawPath(shield,p);
+                p.setColor(0xffe12b32); p.setStrokeWidth(4); c.drawLine(0,-13,0,14,p);
+                p.setStrokeWidth(2); c.drawLine(-9,-9,0,-4,p); c.drawLine(0,-4,9,-9,p);
+                p.setColor(Color.WHITE); p.setStrokeWidth(1.7f); c.drawLine(-8,8,-2,13,p); c.drawLine(8,8,2,13,p);
+            } else if(index==6) { // ROLL — circular movement arrow
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); p.setColor(Color.WHITE);
+                c.drawArc(-15,-15,15,15,205,245,false,p);
+                p.setColor(0xffe12b32); p.setStrokeWidth(3);
+                c.drawArc(-9,-9,9,9,25,245,false,p);
+                p.setStyle(Paint.Style.FILL); p.setColor(Color.BLACK);
+                android.graphics.Path arrow=new android.graphics.Path();
+                arrow.moveTo(9,-17); arrow.lineTo(19,-15); arrow.lineTo(12,-7); arrow.close(); c.drawPath(arrow,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(Color.WHITE); c.drawPath(arrow,p);
+            } else if(index==7 || index==10) { // STRONG / NORMAL ATTACK — different fist silhouettes and impact marks
                 android.graphics.Path fist=new android.graphics.Path();
-                fist.moveTo(-13,7); fist.lineTo(-11,-2); fist.quadTo(-10,-6,-6,-5);
-                fist.lineTo(-6,-12); fist.quadTo(-5,-16,-2,-13); fist.lineTo(0,-7);
-                fist.lineTo(1,-14); fist.quadTo(4,-17,6,-12); fist.lineTo(7,-6);
-                fist.lineTo(9,-11); fist.quadTo(12,-12,13,-8); fist.lineTo(13,2);
-                fist.quadTo(12,11,3,13); fist.lineTo(-7,12); fist.close();
-                p.setStyle(Paint.Style.FILL); p.setColor(Color.BLACK); c.drawPath(fist,p);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.3f); p.setColor(Color.WHITE); c.drawPath(fist,p);
-                p.setColor(0xffe12b32); p.setStrokeWidth(3); c.drawLine(-8,1,8,1,p);
                 if(index==7) {
-                    p.setStrokeWidth(2.6f); c.drawLine(-16,-12,-12,-8,p); c.drawLine(15,-12,11,-8,p);
-                    c.drawLine(0,-21,0,-16,p); c.drawLine(-18,8,-14,6,p); c.drawLine(18,8,14,6,p);
+                    fist.moveTo(-15,8); fist.lineTo(-13,-3); fist.quadTo(-12,-8,-8,-6);
+                    fist.lineTo(-8,-15); fist.quadTo(-7,-19,-4,-16); fist.lineTo(-2,-8);
+                    fist.lineTo(-1,-18); fist.quadTo(2,-21,5,-17); fist.lineTo(6,-8);
+                    fist.lineTo(9,-14); fist.quadTo(13,-15,14,-10); fist.lineTo(14,3);
+                    fist.quadTo(12,14,2,15); fist.lineTo(-8,14); fist.close();
+                } else {
+                    fist.moveTo(-13,8); fist.lineTo(-12,-1); fist.quadTo(-11,-6,-7,-5);
+                    fist.lineTo(-7,-12); fist.quadTo(-6,-16,-3,-13); fist.lineTo(-1,-6);
+                    fist.lineTo(1,-14); fist.quadTo(4,-17,7,-12); fist.lineTo(8,-5);
+                    fist.lineTo(10,-9); fist.quadTo(13,-10,14,-5); fist.lineTo(13,5);
+                    fist.quadTo(11,12,3,13); fist.lineTo(-7,13); fist.close();
                 }
-            } else if(index==9) { // GRAB: open hand
+                p.setStyle(Paint.Style.FILL); p.setColor(Color.BLACK); c.drawPath(fist,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.7f); p.setColor(Color.WHITE); c.drawPath(fist,p);
+                p.setColor(0xffe12b32); p.setStrokeWidth(index==7?4.2f:3.2f);
+                c.drawLine(-8,1,8,1,p);
+                p.setStrokeWidth(1.7f); p.setColor(Color.WHITE);
+                c.drawLine(-8,5,7,5,p); c.drawLine(-5,-9,-4,-5,p); c.drawLine(2,-9,3,-5,p);
+                if(index==7) {
+                    p.setColor(0xffe12b32); p.setStrokeWidth(3.4f);
+                    c.drawLine(-18,-17,-14,-12,p); c.drawLine(18,-17,14,-12,p);
+                    c.drawLine(0,-24,0,-19,p); c.drawLine(-21,3,-16,3,p); c.drawLine(21,3,16,3,p);
+                    p.setColor(Color.WHITE); p.setStrokeWidth(1.8f);
+                    c.drawLine(-17,15,-12,11,p); c.drawLine(17,15,12,11,p);
+                } else {
+                    p.setColor(0xffe12b32); p.setStrokeWidth(2.5f);
+                    c.drawLine(-17,-13,-13,-9,p); c.drawLine(17,-13,13,-9,p);
+                }
+            } else if(index==8) { // GRAB — open hand with palm creases
                 android.graphics.Path hand=new android.graphics.Path();
-                hand.moveTo(-10,5); hand.lineTo(-12,-2); hand.quadTo(-12,-7,-8,-7);
-                hand.lineTo(-6,-1); hand.lineTo(-6,-13); hand.quadTo(-5,-17,-2,-15);
-                hand.lineTo(0,-5); hand.lineTo(1,-15); hand.quadTo(4,-18,6,-14);
-                hand.lineTo(7,-4); hand.lineTo(9,-11); hand.quadTo(12,-13,13,-8);
-                hand.lineTo(12,7); hand.quadTo(9,15,0,15); hand.quadTo(-7,14,-10,5); hand.close();
+                hand.moveTo(-11,6); hand.lineTo(-14,-2); hand.quadTo(-14,-7,-10,-8);
+                hand.quadTo(-7,-8,-6,-2); hand.lineTo(-6,-15); hand.quadTo(-5,-19,-2,-17);
+                hand.lineTo(0,-6); hand.lineTo(1,-18); hand.quadTo(4,-20,6,-16);
+                hand.lineTo(7,-5); hand.lineTo(9,-13); hand.quadTo(13,-15,14,-9);
+                hand.lineTo(13,7); hand.quadTo(10,17,0,17); hand.quadTo(-8,16,-11,6); hand.close();
                 p.setStyle(Paint.Style.FILL); p.setColor(Color.BLACK); c.drawPath(hand,p);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.4f); p.setColor(Color.WHITE); c.drawPath(hand,p);
-                p.setColor(0xffe12b32); p.setStrokeWidth(3); c.drawLine(-6,5,8,5,p);
-            } else if(index==10) { // JUMP: person leaping
-                p.setStyle(Paint.Style.FILL); p.setColor(0xffe12b32); c.drawCircle(0,-12,4.5f,p);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3.5f); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(Color.WHITE);
-                c.drawLine(0,-6,0,5,p); c.drawLine(0,-3,-10,-10,p); c.drawLine(0,-3,10,-10,p);
-                c.drawLine(0,5,-9,13,p); c.drawLine(0,5,9,13,p);
-                p.setColor(0xffe12b32); p.setStrokeWidth(2.4f);
-                c.drawLine(-17,-17,-12,-13,p); c.drawLine(17,-17,12,-13,p); c.drawLine(0,-22,0,-18,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.7f); p.setColor(Color.WHITE); c.drawPath(hand,p);
+                p.setColor(0xffe12b32); p.setStrokeWidth(3.2f); c.drawLine(-7,5,8,5,p);
+                p.setColor(Color.WHITE); p.setStrokeWidth(1.6f); c.drawLine(-5,9,5,9,p);
+            } else if(index==9) { // JUMP — leaping human silhouette (not a fist)
+                p.setStyle(Paint.Style.FILL); p.setColor(Color.BLACK); c.drawCircle(0,-13,5.2f,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); p.setColor(Color.WHITE);
+                c.drawLine(-1,-7,1,4,p); c.drawLine(-1,-4,-12,-11,p); c.drawLine(1,-4,12,-13,p);
+                c.drawLine(1,4,-12,12,p); c.drawLine(1,4,13,10,p);
+                p.setColor(0xffe12b32); p.setStrokeWidth(3);
+                c.drawLine(-17,-18,-12,-14,p); c.drawLine(17,-20,12,-16,p); c.drawLine(0,-24,0,-20,p);
+                p.setColor(Color.WHITE); p.setStrokeWidth(1.8f); c.drawLine(-7,17,7,17,p);
             }
             c.restore();
         }
