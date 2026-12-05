@@ -206,21 +206,23 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(34),menuY()-dp(17),stopX()+dp(34),menuY()+dp(17),dp(12),dp(12),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10)); c.drawText("СТОП",stopX(),menuY()+dp(4),p);
             if(editMode) {
-                float by=getHeight()-dp(42), bh=dp(30);
-                String[] tools={"СЕТКА","− МАСШТАБ","+ МАСШТАБ","ВИД КНОПКИ","СБРОС"};
-                float[] cx={getWidth()*.10f,getWidth()*.30f,getWidth()*.50f,getWidth()*.70f,getWidth()*.90f};
+                float by=dp(88), bh=dp(28), buttonW=Math.min(dp(66),getWidth()*.11f);
+                String[] tools={"СЕТКА","− РАЗМЕР","+ РАЗМЕР","ВИД","СБРОС"};
+                float[] cx={getWidth()*.24f,getWidth()*.37f,getWidth()*.50f,getWidth()*.63f,getWidth()*.76f};
+                p.setTextAlign(Paint.Align.CENTER);
                 for(int j=0;j<tools.length;j++) {
+                    float half=buttonW*.5f;
                     p.setStyle(Paint.Style.FILL); p.setColor(j==4?0xff71302c:0xff243747);
-                    c.drawRoundRect(cx[j]-dp(43),by-bh/2,cx[j]+dp(43),by+bh/2,dp(9),dp(9),p);
+                    c.drawRoundRect(cx[j]-half,by-bh/2,cx[j]+half,by+bh/2,dp(7),dp(7),p);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1)); p.setColor(0xffb68b65);
-                    c.drawRoundRect(cx[j]-dp(43),by-bh/2,cx[j]+dp(43),by+bh/2,dp(9),dp(9),p);
-                    p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextSize(dp(9));
+                    c.drawRoundRect(cx[j]-half,by-bh/2,cx[j]+half,by+bh/2,dp(7),dp(7),p);
+                    p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextSize(dp(8));
                     String caption=j==0?(grid?"СЕТКА ✓":"СЕТКА ×"):(j==3&&selected>=5&&selected<=10?tools[j]+" "+(textures[selected]+1)+"/3":tools[j]);
-                    c.drawText(caption,cx[j],by+dp(4),p);
+                    c.drawText(caption,cx[j],by+dp(3),p);
                 }
-                p.setColor(Color.WHITE); p.setTextSize(dp(11));
-                String selectedName=selected>=0?("ВЫБРАНО: "+labels[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ВИД "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"КОСНИСЬ КНОПКИ, ЧТОБЫ ВЫБРАТЬ И ПЕРЕМЕЩАТЬ";
-                c.drawText(selectedName,getWidth()/2f,by-dp(25),p);
+                p.setColor(Color.WHITE); p.setTextSize(dp(10));
+                String selectedName=selected>=0?("ВЫБРАНО: "+labels[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ВИД "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ И ПЕРЕТАЩИ ЕЁ";
+                c.drawText(selectedName,getWidth()/2f,dp(61),p);
             }
         }
 
@@ -327,7 +329,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             int action=e.getActionMasked(), index=e.getActionIndex(), pid=e.getPointerId(index);
             if (editMode) {
                 if (action==MotionEvent.ACTION_DOWN) {
-                    float tx=e.getX(), ty=e.getY(), toolbarY=getHeight()-dp(42);
+                    float tx=e.getX(), ty=e.getY(), toolbarY=dp(88);
                     if (inMenu(tx,ty)) { saveLayout(); editMode=false; selected=-1; invalidate(); return true; }
                     if (Math.abs(ty-toolbarY)<dp(30)) {
                         if(tx<getWidth()*.20f) grid=!grid;
@@ -351,8 +353,18 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     float ny=Math.max(marginY,Math.min(1f-marginY,(e.getY()+dragDy)/getHeight()));
                     if(grid) {
                         float sx=dp(16)/getWidth(), sy=dp(16)/getHeight();
-                        nx=Math.max(.03f,Math.min(.97f,Math.round(nx/sx)*sx));
-                        ny=Math.max(.06f,Math.min(.94f,Math.round(ny/sy)*sy));
+                        nx=Math.round(nx/sx)*sx;
+                        ny=Math.round(ny/sy)*sy;
+                    }
+                    nx=Math.max(marginX,Math.min(1f-marginX,nx));
+                    ny=Math.max(marginY,Math.min(1f-marginY,ny));
+                    // Reserve the upper-center strip for editor controls and instructions.
+                    float toolbarLeft=getWidth()*.18f, toolbarRight=getWidth()*.82f;
+                    float toolbarTop=dp(45), toolbarBottom=dp(108);
+                    float candidateX=nx*getWidth(), candidateY=ny*getHeight();
+                    if(candidateX>toolbarLeft && candidateX<toolbarRight &&
+                       candidateY>toolbarTop && candidateY<toolbarBottom) {
+                        invalidate(); return true;
                     }
                     boolean overlap=false;
                     for(int i=0;i<centers.length;i++) if(i!=selected) {
