@@ -3,18 +3,18 @@ package com.gow.chains
 import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
-import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
+import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
 import android.widget.*
-import android.graphics.Typeface
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class MainActivity : Activity() {
     private lateinit var stage: FrameLayout
@@ -108,33 +108,203 @@ class MainActivity : Activity() {
         private val labels = arrayOf("ANALOG","↑","↓","←","→","L","R","△","○","×","□","START","SELECT")
         private val defaults = arrayOf(floatArrayOf(.12f,.70f),floatArrayOf(.25f,.63f),floatArrayOf(.25f,.79f),floatArrayOf(.20f,.71f),floatArrayOf(.30f,.71f),floatArrayOf(.08f,.17f),floatArrayOf(.92f,.17f),floatArrayOf(.88f,.55f),floatArrayOf(.94f,.66f),floatArrayOf(.82f,.68f),floatArrayOf(.88f,.78f),floatArrayOf(.57f,.91f),floatArrayOf(.43f,.91f))
         private val pos = Array(13) { defaults[it].copyOf() }
+        private val scale = FloatArray(13) { 1f }
         private var selected = -1
-        private var dx = 0f; private var dy = 0f
-        init {
-            val saved = getSharedPreferences("psp_layout", MODE_PRIVATE).getString("positions", null)
-            if (saved != null) try { val a=JSONArray(saved); for(i in 0 until min(13,a.length())) { val o=a.getJSONObject(i); pos[i][0]=o.getDouble("x").toFloat(); pos[i][1]=o.getDouble("y").toFloat() } } catch (_:Exception) {}
+        private var dx = 0f
+        private var dy = 0f
+        private var gridEnabled = true
+        private val density = resources.displayMetrics.density
+        private val toolbarHeight get() = 54f * density
+        private fun baseRadius(i: Int) = when {
+            i == 0 -> 43f * density
+            i in 1..4 -> 24f * density
+            i in 5..10 -> 27f * density
+            else -> 22f * density
         }
+        private fun radius(i: Int) = baseRadius(i) * scale[i]
+
+        init {
+            val prefs = getSharedPreferences("psp_layout", MODE_PRIVATE)
+            prefs.getString("positions", null)?.let { saved ->
+                try {
+                    val a = JSONArray(saved)
+                    for (i in 0 until min(13, a.length())) {
+                        val o = a.getJSONObject(i)
+                        pos[i][0] = o.getDouble("x").toFloat().coerceIn(.03f, .97f)
+                        pos[i][1] = o.getDouble("y").toFloat().coerceIn(.06f, .94f)
+                        if (o.has("s")) scale[i] = o.getDouble("s").toFloat().coerceIn(.65f, 1.6f)
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+
+        private fun saveLayout() {
+            val a = JSONArray()
+            pos.indices.forEach { i ->
+                a.put(JSONObject().put("x", pos[i][0]).put("y", pos[i][1]).put("s", scale[i]))
+            }
+            getSharedPreferences("psp_layout", MODE_PRIVATE).edit().putString("positions", a.toString()).apply()
+        }
+
+        private fun drawPill(c: Canvas, left: Float, top: Float, right: Float, bottom: Float, text: String, active: Boolean = false) {
+            paint.style = Paint.Style.FILL
+            paint.color = if (active) Color.rgb(135, 91, 37) else Color.argb(235, 32, 37, 47)
+            c.drawRoundRect(left, top, right, bottom, 12f * density, 12f * density, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = density
+            paint.color = if (active) Color.rgb(255, 218, 151) else Color.argb(220, 170, 178, 190)
+            c.drawRoundRect(left, top, right, bottom, 12f * density, 12f * density, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.WHITE
+            paint.textSize = 12f * density
+            paint.typeface = Typeface.DEFAULT_BOLD
+            paint.textAlign = Paint.Align.CENTER
+            c.drawText(text, (left + right) / 2f, (top + bottom) / 2f + 4f * density, paint)
+        }
+
         override fun onDraw(c: Canvas) {
             super.onDraw(c)
-            val w=width.toFloat(); val h=height.toFloat()
-            for(i in labels.indices) {
-                val x=pos[i][0]*w; val y=pos[i][1]*h
-                val r=if(i==0) 43f else if(i in 1..4) 24f else if(i in 5..10) 27f else 22f
-                paint.color=if(editMode && i==selected) Color.argb(210,190,145,70) else Color.argb(135,35,40,49)
-                paint.style=Paint.Style.FILL; c.drawCircle(x,y,r,paint)
-                paint.color=if(editMode) Color.rgb(255,225,160) else Color.argb(220,235,229,215)
-                paint.style=Paint.Style.STROKE; paint.strokeWidth=2.5f; c.drawCircle(x,y,r,paint)
-                paint.style=Paint.Style.FILL; paint.textAlign=Paint.Align.CENTER; paint.textSize=if(i==0) 10f else 14f; paint.typeface=Typeface.DEFAULT_BOLD
-                c.drawText(labels[i],x,y+5f,paint)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (editMode) {
+                paint.color = Color.argb(95, 5, 8, 13)
+                paint.style = Paint.Style.FILL
+                c.drawRect(0f, 0f, w, h, paint)
+                if (gridEnabled) {
+                    paint.color = Color.argb(45, 220, 225, 235)
+                    paint.strokeWidth = 1f
+                    val step = 32f * density
+                    var x = 0f
+                    while (x < w) { c.drawLine(x, toolbarHeight, x, h, paint); x += step }
+                    var y = toolbarHeight
+                    while (y < h) { c.drawLine(0f, y, w, y, paint); y += step }
+                }
+                paint.color = Color.argb(235, 13, 17, 24)
+                c.drawRect(0f, 0f, w, toolbarHeight, paint)
+                val gap = 7f * density
+                val bw = (w - gap * 5f) / 4f
+                val bh = 38f * density
+                val top = 8f * density
+                drawPill(gap, top, gap + bw, top + bh, "− РАЗМЕР")
+                drawPill(gap * 2 + bw, top, gap * 2 + bw * 2, top + bh, "+ РАЗМЕР")
+                drawPill(gap * 3 + bw * 2, top, gap * 3 + bw * 3, top + bh, if (gridEnabled) "СЕТКА ✓" else "СЕТКА")
+                drawPill(gap * 4 + bw * 3, top, w - gap, top + bh, "СБРОС")
             }
-            if(editMode) { paint.color=Color.WHITE; paint.textSize=16f; paint.textAlign=Paint.Align.CENTER; c.drawText("DRAG PSP BUTTONS • TAP DONE TO SAVE",w/2,32f,paint) }
+
+            for (i in labels.indices) {
+                val x = pos[i][0] * w
+                val y = pos[i][1] * h
+                val r = radius(i)
+                paint.color = if (editMode && i == selected) Color.argb(220, 176, 112, 37) else Color.argb(if (editMode) 175 else 135, 35, 40, 49)
+                paint.style = Paint.Style.FILL
+                c.drawCircle(x, y, r, paint)
+                paint.color = if (editMode && i == selected) Color.WHITE else Color.argb(220, 235, 229, 215)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = if (i == selected) 3f * density else 2f * density
+                c.drawCircle(x, y, r, paint)
+                if (editMode && i == selected) {
+                    paint.color = Color.argb(170, 255, 222, 155)
+                    paint.strokeWidth = density
+                    c.drawCircle(x, y, r + 7f * density, paint)
+                }
+                paint.style = Paint.Style.FILL
+                paint.textAlign = Paint.Align.CENTER
+                paint.textSize = (if (i == 0) 10f else 14f) * density
+                paint.typeface = Typeface.DEFAULT_BOLD
+                c.drawText(labels[i], x, y + 5f * density, paint)
+            }
+            if (editMode) {
+                val status = if (selected >= 0) "Выбрано: ${labels[selected]}   •   Масштаб: ${(scale[selected] * 100).toInt()}%" else "Нажми кнопку, затем перетащи её"
+                paint.color = Color.argb(220, 8, 11, 16)
+                c.drawRect(0f, h - 34f * density, w, h, paint)
+                paint.color = Color.WHITE
+                paint.textSize = 12f * density
+                paint.textAlign = Paint.Align.CENTER
+                c.drawText(status, w / 2f, h - 12f * density, paint)
+            }
         }
+
+        private fun toolbarAction(x: Float, y: Float): Boolean {
+            if (y > toolbarHeight) return false
+            val gap = 7f * density
+            val bw = (width - gap * 5f) / 4f
+            val index = ((x - gap) / (bw + gap)).toInt()
+            if (x < gap || index !in 0..3) return true
+            when (index) {
+                0 -> if (selected >= 0) scale[selected] = (scale[selected] - .1f).coerceAtLeast(.65f)
+                1 -> if (selected >= 0) scale[selected] = (scale[selected] + .1f).coerceAtMost(1.6f)
+                2 -> gridEnabled = !gridEnabled
+                3 -> {
+                    pos.indices.forEach { i -> pos[i][0] = defaults[i][0]; pos[i][1] = defaults[i][1]; scale[i] = 1f }
+                    selected = -1
+                    Toast.makeText(this@MainActivity, "Стандартная раскладка восстановлена", Toast.LENGTH_SHORT).show()
+                }
+            }
+            saveLayout()
+            invalidate()
+            return true
+        }
+
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            if(!editMode) return false
-            when(e.action) {
-                MotionEvent.ACTION_DOWN -> { selected=pos.indices.minByOrNull { val x=pos[it][0]*width; val y=pos[it][1]*height; (x-e.x)*(x-e.x)+(y-e.y)*(y-e.y) } ?: -1; dx=pos[selected][0]*width-e.x; dy=pos[selected][1]*height-e.y; invalidate(); return true }
-                MotionEvent.ACTION_MOVE -> if(selected>=0) { pos[selected][0]=((e.x+dx)/max(1,width)).coerceIn(.03f,.97f); pos[selected][1]=((e.y+dy)/max(1,height)).coerceIn(.06f,.94f); invalidate(); return true }
-                MotionEvent.ACTION_UP -> { val a=JSONArray(); pos.forEach { a.put(JSONObject().put("x",it[0]).put("y",it[1])) }; getSharedPreferences("psp_layout", MODE_PRIVATE).edit().putString("positions",a.toString()).apply(); selected=-1; return true }
+            if (!editMode) return false
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (toolbarAction(e.x, e.y)) return true
+                    selected = pos.indices.minByOrNull { i ->
+                        val x = pos[i][0] * width
+                        val y = pos[i][1] * height
+                        val ddx = x - e.x
+                        val ddy = y - e.y
+                        ddx * ddx + ddy * ddy
+                    } ?: -1
+                    if (selected >= 0) {
+                        val sx = pos[selected][0] * width
+                        val sy = pos[selected][1] * height
+                        val dist = sqrt((sx - e.x) * (sx - e.x) + (sy - e.y) * (sy - e.y))
+                        if (dist > radius(selected) + 18f * density) selected = -1
+                    }
+                    if (selected >= 0) {
+                        dx = pos[selected][0] * width - e.x
+                        dy = pos[selected][1] * height - e.y
+                    }
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (selected >= 0) {
+                        var nx = ((e.x + dx) / max(1, width)).coerceIn(.03f, .97f)
+                        var ny = ((e.y + dy) / max(1, height)).coerceIn(.06f, .94f)
+                        if (gridEnabled) {
+                            val stepX = 16f * density / max(1f, width.toFloat())
+                            val stepY = 16f * density / max(1f, height.toFloat())
+                            nx = (kotlin.math.round(nx / stepX) * stepX).coerceIn(.03f, .97f)
+                            ny = (kotlin.math.round(ny / stepY) * stepY).coerceIn(.06f, .94f)
+                        }
+                        val px = nx * width
+                        val py = ny * height
+                        val overlaps = pos.indices.any { i ->
+                            if (i == selected) false else {
+                                val ox = pos[i][0] * width
+                                val oy = pos[i][1] * height
+                                val minDist = radius(selected) + radius(i) + 5f * density
+                                val ddx = px - ox
+                                val ddy = py - oy
+                                ddx * ddx + ddy * ddy < minDist * minDist
+                            }
+                        }
+                        if (!overlaps) {
+                            pos[selected][0] = nx
+                            pos[selected][1] = ny
+                        }
+                        invalidate()
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    saveLayout()
+                    invalidate()
+                    return true
+                }
             }
             return true
         }
