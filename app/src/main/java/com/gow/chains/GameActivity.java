@@ -52,7 +52,6 @@ public class GameActivity extends PpssppActivity {
         };
         private final String[] labels = {"ANALOG","↑","↓","←","→","L","R","△","○","×","□","START","SELECT"};
         private int analogPointer = -1;
-        private float analogX = 0f, analogY = 0f;
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
 
@@ -80,10 +79,19 @@ public class GameActivity extends PpssppActivity {
             return dx*dx+dy*dy < dp(62)*dp(62);
         }
         private void saveLayout() {
-            JSONArray array = new JSONArray();
-            for (int i=0;i<centers.length;i++)
-                array.put(new JSONObject().put("x",centers[i][0]).put("y",centers[i][1]));
-            getSharedPreferences("psp_layout", MODE_PRIVATE).edit().putString("positions",array.toString()).apply();
+            try {
+                JSONArray array = new JSONArray();
+                for (int i=0;i<centers.length;i++) {
+                    JSONObject item = new JSONObject();
+                    item.put("x", centers[i][0]);
+                    item.put("y", centers[i][1]);
+                    array.put(item);
+                }
+                getSharedPreferences("psp_layout", MODE_PRIVATE).edit()
+                    .putString("positions", array.toString()).apply();
+            } catch (org.json.JSONException ignored) {
+                // Keep the current layout in memory if serialization fails.
+            }
         }
 
         private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
@@ -134,10 +142,8 @@ public class GameActivity extends PpssppActivity {
             }
         }
         private void setAnalog(float x,float y) {
-            analogX=Math.max(-1f,Math.min(1f,x));
-            analogY=Math.max(-1f,Math.min(1f,y));
-            analogValues[0]=analogX;
-            analogValues[1]=analogY;
+            analogValues[0]=Math.max(-1f,Math.min(1f,x));
+            analogValues[1]=Math.max(-1f,Math.min(1f,y));
             NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,analogAxes,analogValues,2);
         }
         private void clearAnalog(){setAnalog(0,0);}
@@ -177,8 +183,7 @@ public class GameActivity extends PpssppActivity {
                 float x=e.getX(index), y=e.getY(index);
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 int b=hit(x,y);
-                // Let ordinary gameplay touches reach PPSSPP's SurfaceView.
-                // Only capture the gesture when it starts on a virtual control.
+                // Pass ordinary gameplay touches through to PPSSPP's rendering surface.
                 if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
                 if(b==0){analogPointer=pid; setAnalog(0,0);}
                 else if(b>0){held.put(pid,keys[b]);key(keys[b],true);}
@@ -188,7 +193,7 @@ public class GameActivity extends PpssppActivity {
                 if(analogPointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==analogPointer) {
                     float dx=(e.getX(i)-centers[0][0]*getWidth())/radius(0);
                     float dy=(e.getY(i)-centers[0][1]*getHeight())/radius(0);
-                    setAnalog(Math.max(-1,Math.min(1,dx)),Math.max(-1,Math.min(1,dy)));
+                    setAnalog(dx,dy);
                 }
                 return true;
             }
