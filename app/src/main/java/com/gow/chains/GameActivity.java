@@ -200,7 +200,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     array.put(item);
                 }
                 getSharedPreferences("psp_layout", MODE_PRIVATE).edit()
-                    .putString("positions", array.toString())\n                    .putFloat("swipe_x",swipeCenterX).putFloat("swipe_y",swipeCenterY).apply();
+                    .putString("positions", array.toString())
+                    .putFloat("swipe_x",swipeCenterX).putFloat("swipe_y",swipeCenterY).apply();
             } catch (org.json.JSONException ignored) {
                 // Keep the current layout in memory if serialization fails.
             }
