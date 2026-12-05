@@ -120,7 +120,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private final Handler gestureHandler = new Handler(Looper.getMainLooper());
         private int gesturePointer = -1;
         private int gestureKey = -1;
-        private float gestureStartX, gestureStartY, gestureMaxDistance;
+        private float gestureStartX, gestureStartY, gestureCurrentX, gestureCurrentY, gestureMaxDistance;
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
@@ -341,38 +341,61 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.restore();
         }
 
+        // COD uses a broad gesture surface, not a virtual stick: no thumb knob,
+        // circular base or fixed directional buttons are drawn.
         private void drawSwipeActionZone(Canvas c) {
-            float x=getWidth()*.80f, y=getHeight()*.73f, r=dp(88);
-            p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(22,205,218,228)); c.drawCircle(x,y,r,p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(Color.argb(115,220,225,230)); c.drawCircle(x,y,r,p);
-            p.setStrokeWidth(dp(1.5f)); p.setColor(Color.argb(150,255,255,255));
-            c.drawLine(x,y-r+dp(15),x,y-r+dp(35),p);
-            c.drawLine(x,y+r-dp(15),x,y+r-dp(35),p);
-            c.drawLine(x-r+dp(15),y,x-r+dp(35),y,p);
-            c.drawLine(x+r-dp(15),y,x+r-dp(35),y,p);
-            p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(12));
-            p.setColor(Color.argb(185,255,255,255));
-            c.drawText("△",x,y-r+dp(20),p); c.drawText("○",x+r-dp(20),y+dp(4),p);
-            c.drawText("×",x,y+r-dp(10),p); c.drawText("□",x-r+dp(20),y+dp(4),p);
-            p.setTextSize(dp(9)); p.setColor(Color.argb(145,255,255,255)); c.drawText("СВАЙП",x,y+dp(4),p);
+            float left=getWidth()*.58f, top=getHeight()*.34f;
+            float right=getWidth()*.985f, bottom=getHeight()*.965f;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.argb(13,210,225,238));
+            c.drawRoundRect(left,top,right,bottom,dp(18),dp(18),p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.2f));
+            p.setColor(Color.argb(42,225,232,238));
+            c.drawRoundRect(left,top,right,bottom,dp(18),dp(18),p);
+            // Minimal corner marks keep the gesture area discoverable without
+            // looking like a control pad.
+            p.setStrokeWidth(dp(2.2f)); p.setColor(Color.argb(95,235,240,245));
+            float k=dp(13), len=dp(19);
+            c.drawLine(left+k,top+k,left+k+len,top+k,p); c.drawLine(left+k,top+k,left+k,top+k+len,p);
+            c.drawLine(right-k,top+k,right-k-len,top+k,p); c.drawLine(right-k,top+k,right-k,top+k+len,p);
+            c.drawLine(left+k,bottom-k,left+k+len,bottom-k,p); c.drawLine(left+k,bottom-k,left+k,bottom-k-len,p);
+            c.drawLine(right-k,bottom-k,right-k-len,bottom-k,p); c.drawLine(right-k,bottom-k,right-k,bottom-k-len,p);
+            p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER);
+            p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(9));
+            p.setColor(Color.argb(105,255,255,255));
+            c.drawText("ПРОВЕДИ В СТОРОНУ ДЕЙСТВИЯ",(left+right)*.5f,bottom-dp(13),p);
+            if(gesturePointer>=0) {
+                float ex=gestureCurrentX, ey=gestureCurrentY;
+                float dx=ex-gestureStartX, dy=ey-gestureStartY;
+                p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeWidth(dp(5)); p.setColor(Color.argb(210,255,190,105));
+                c.drawLine(gestureStartX,gestureStartY,ex,ey,p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(gestureStartX,gestureStartY,dp(5),p);
+                if(gestureKey>=0) {
+                    p.setTextSize(dp(13)); p.setColor(Color.WHITE);
+                    String action=gestureKey==KeyEvent.KEYCODE_BUTTON_Y?"△  СИЛЬНАЯ":gestureKey==KeyEvent.KEYCODE_BUTTON_B?"○  ЗАХВАТ":gestureKey==KeyEvent.KEYCODE_BUTTON_A?"×  ПРЫЖОК":"□  АТАКА";
+                    c.drawText(action,gestureStartX,gestureStartY-dp(18),p);
+                }
+            }
         }
         private boolean inSwipeActionZone(float x,float y) {
-            float cx=getWidth()*.80f, cy=getHeight()*.73f, r=dp(105);
-            float dx=x-cx,dy=y-cy;
-            return x>getWidth()*.56f && dx*dx+dy*dy<=r*r;
+            return x>getWidth()*.56f && y>getHeight()*.30f && y<getHeight()*.98f;
         }
         private void updateSwipeAction(float x,float y) {
+            gestureCurrentX=x; gestureCurrentY=y;
             float dx=x-gestureStartX, dy=y-gestureStartY;
             float distance=(float)Math.hypot(dx,dy);
             gestureMaxDistance=Math.max(gestureMaxDistance,distance);
-            if(distance<dp(18)) return;
+            // Lock the first clearly recognized direction until finger release.
+            if(gestureKey>=0 || distance<dp(12)) { invalidate(); return; }
             int next;
-            if(Math.abs(dx)>Math.abs(dy)) next=dx>0?KeyEvent.KEYCODE_BUTTON_B:KeyEvent.KEYCODE_BUTTON_X; // right ○, left □
-            else next=dy<0?KeyEvent.KEYCODE_BUTTON_Y:KeyEvent.KEYCODE_BUTTON_A; // up △, down ×
-            if(next!=gestureKey) {
-                if(gestureKey>=0) key(gestureKey,false);
-                gestureKey=next; key(gestureKey,true);
-            }
+            if(Math.abs(dx)>Math.abs(dy)*1.12f) next=dx>0?KeyEvent.KEYCODE_BUTTON_B:KeyEvent.KEYCODE_BUTTON_X;
+            else if(Math.abs(dy)>Math.abs(dx)*1.12f) next=dy<0?KeyEvent.KEYCODE_BUTTON_Y:KeyEvent.KEYCODE_BUTTON_A;
+            else return;
+            gestureKey=next;
+            key(gestureKey,true);
+            invalidate();
         }
         private int hit(float x,float y) {
             int best=-1; float dist=Float.MAX_VALUE;
@@ -461,7 +484,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
                 if(org.ppsspp.ppsspp.BuildConfig.IS_COD && action==MotionEvent.ACTION_DOWN && inSwipeActionZone(x,y)) {
-                    gesturePointer=pid; gestureStartX=x; gestureStartY=y; gestureMaxDistance=0f; gestureKey=-1;
+                    gesturePointer=pid; gestureStartX=x; gestureStartY=y; gestureCurrentX=x; gestureCurrentY=y; gestureMaxDistance=0f; gestureKey=-1;
                     invalidate(); return true;
                 }
                 // Let PPSSPP's native Unthrottle touch control receive this touch.
@@ -489,9 +512,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL) {
                 if(action==MotionEvent.ACTION_CANCEL){releaseAll();return true;}
                 if(gesturePointer==pid) {
+                    // Include the final pointer position; short fast swipes may
+                    // produce no ACTION_MOVE before ACTION_UP.
+                    updateSwipeAction(e.getX(index),e.getY(index));
                     if(gestureKey>=0) {
                         final int releaseCode=gestureKey;
-                        long holdMs=Math.max(90L,Math.min(700L,90L+(long)(gestureMaxDistance/dp(1.0f)*2.2f)));
+                        // Swipe length controls action duration, with a short
+                        // tap-like minimum and a capped long press.
+                        float distanceDp=gestureMaxDistance/dp(1f);
+                        long holdMs=Math.max(85L,Math.min(620L,85L+(long)(distanceDp*1.65f)));
                         gestureHandler.postDelayed(()->key(releaseCode,false),holdMs);
                     }
                     gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
