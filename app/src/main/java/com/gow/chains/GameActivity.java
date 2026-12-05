@@ -207,7 +207,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10)); c.drawText("СТОП",stopX(),menuY()+dp(4),p);
             if(editMode) {
                 float by=getHeight()-dp(42), bh=dp(30);
-                String[] tools={"СЕТКА","− РАЗМЕР","+ РАЗМЕР","ТЕКСТУРА","СБРОС"};
+                String[] tools={"СЕТКА","− МАСШТАБ","+ МАСШТАБ","ВИД КНОПКИ","СБРОС"};
                 float[] cx={getWidth()*.10f,getWidth()*.30f,getWidth()*.50f,getWidth()*.70f,getWidth()*.90f};
                 for(int j=0;j<tools.length;j++) {
                     p.setStyle(Paint.Style.FILL); p.setColor(j==4?0xff71302c:0xff243747);
@@ -219,7 +219,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     c.drawText(caption,cx[j],by+dp(4),p);
                 }
                 p.setColor(Color.WHITE); p.setTextSize(dp(11));
-                String selectedName=selected>=0?labels[selected]+"  •  "+Math.round(sizes[selected]*100)+"%":"Выбери кнопку и перетащи";
+                String selectedName=selected>=0?("ВЫБРАНО: "+labels[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ВИД "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"КОСНИСЬ КНОПКИ, ЧТОБЫ ВЫБРАТЬ И ПЕРЕМЕЩАТЬ";
                 c.drawText(selectedName,getWidth()/2f,by-dp(25),p);
             }
         }
@@ -301,8 +301,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private int hit(float x,float y) {
             int best=-1; float dist=Float.MAX_VALUE;
             for(int i=0;i<centers.length;i++) {
-                float dx=x-centers[i][0]*getWidth(), dy=y-centers[i][1]*getHeight();
-                float d=dx*dx+dy*dy, r=radius(i)*1.35f;
+                float cx=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth());
+                float cy=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight());
+                float dx=x-cx, dy=y-cy;
+                float d=dx*dx+dy*dy, r=radius(i)*1.5f;
                 if(d<r*r && d<dist){best=i;dist=d;}
             }
             return best;
@@ -327,12 +329,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if (action==MotionEvent.ACTION_DOWN) {
                     float tx=e.getX(), ty=e.getY(), toolbarY=getHeight()-dp(42);
                     if (inMenu(tx,ty)) { saveLayout(); editMode=false; selected=-1; invalidate(); return true; }
-                    if (Math.abs(ty-toolbarY)<dp(24)) {
+                    if (Math.abs(ty-toolbarY)<dp(30)) {
                         if(tx<getWidth()*.20f) grid=!grid;
-                        else if(tx<getWidth()*.40f && selected>=0) sizes[selected]=Math.max(.65f,sizes[selected]-.10f);
-                        else if(tx<getWidth()*.60f && selected>=0) sizes[selected]=Math.min(1.55f,sizes[selected]+.10f);
+                        else if(tx<getWidth()*.40f && selected>=0) sizes[selected]=Math.max(.60f,sizes[selected]-.10f);
+                        else if(tx<getWidth()*.60f && selected>=0) sizes[selected]=Math.min(1.65f,sizes[selected]+.10f);
                         else if(tx<getWidth()*.80f && selected>=5 && selected<=10) textures[selected]=(textures[selected]+1)%3;
-                        else if(tx>=getWidth()*.80f) { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} selected=-1; }
+                        else if(tx>=getWidth()*.80f) {
+                            if(selected>=0) { centers[selected][0]=defaults[selected][0]; centers[selected][1]=defaults[selected][1]; sizes[selected]=1f; textures[selected]=0; }
+                            else { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} }
+                        }
                         saveLayout(); invalidate(); return true;
                     }
                     selected=hit(tx,ty);
@@ -359,7 +364,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     invalidate(); return true;
                 }
                 if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
-                    saveLayout(); selected=-1; invalidate(); return true;
+                    // Keep selection active after dragging so toolbar actions apply to it.
+                    saveLayout(); invalidate(); return true;
                 }
                 return true;
             }
@@ -576,8 +582,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             android.content.SharedPreferences.Editor edit=prefs.edit();
             for(java.util.Map.Entry<String,Integer> e:values.entrySet())edit.putInt(e.getKey(),e.getValue());
             for(java.util.Map.Entry<String,Boolean> e:toggles.entrySet())edit.putBoolean(e.getKey(),e.getValue());
-            edit.apply();writeCustomSettings();
-            Toast.makeText(this,"Параметры God of War сохранены",Toast.LENGTH_SHORT).show();
+            edit.commit();
+            writeCustomSettings();
+            Toast.makeText(this,"Параметры сохранены. Графические изменения применятся при следующем запуске игры.",Toast.LENGTH_LONG).show();
             dialog.dismiss();NativeApp.resume();
         });
         dialog.setContentView(root);
@@ -625,20 +632,22 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private void addToggle(LinearLayout panel,java.util.Map<String,Boolean> values,String key,String name,boolean initial) {
         android.widget.Switch sw=new android.widget.Switch(this); sw.setText(name); sw.setTextColor(Color.WHITE);
         sw.setTextSize(13); sw.setPadding(0,5,0,5); sw.setChecked(values.containsKey(key)?values.get(key):initial);
-        sw.setOnCheckedChangeListener((v,checked)->values.put(key,checked)); panel.addView(sw); values.put(key,initial);
+        sw.setOnCheckedChangeListener((v,checked)->values.put(key,checked)); panel.addView(sw); values.put(key,sw.isChecked());
     }
 
     private void writeCustomSettings() {
         android.content.SharedPreferences p=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
         try {
-            File dir=new File(getFilesDir(),"PSP/SYSTEM"); if(!dir.exists())dir.mkdirs();
+            File base=getExternalFilesDir(null);
+            if(base==null) base=getFilesDir();
+            File dir=new File(base,"PSP/SYSTEM"); if(!dir.exists()&&!dir.mkdirs()) throw new java.io.IOException("Cannot create PPSSPP config directory: "+dir);
             File file=new File(dir,"ppsspp.ini"); String old="";
             if(file.isFile()){byte[] data=new byte[(int)Math.min(file.length(),1024*1024)];
                 try(FileInputStream in=new FileInputStream(file)){int n=in.read(data);if(n>0)old=new String(data,0,n,java.nio.charset.StandardCharsets.UTF_8);}}
             String s=old;
             s=putIni(s,"Graphics","InternalResolution",String.valueOf(p.getInt("resolution",1)));
             s=putIni(s,"Graphics","DisplayStretch",p.getBoolean("stretch",false)?"True":"False");
-            s=putIni(s,"Graphics","StretchToDisplay",p.getBoolean("stretch",false)?"True":"False");
+            s=putIni(s,"Graphics","DisplayAspectRatio",p.getBoolean("stretch",false)?"0":"-1");
             s=putIni(s,"Graphics","AnisotropyLevel",String.valueOf(p.getInt("anisotropy",0)));
             s=putIni(s,"Graphics","TextureFiltering",String.valueOf(p.getInt("textureFilter",1)));
             s=putIni(s,"Graphics","TexScalingLevel",String.valueOf(p.getInt("textureScale",0)));
