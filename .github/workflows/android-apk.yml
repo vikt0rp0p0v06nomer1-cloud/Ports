@@ -6,7 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  build-launcher:
+    name: Build launcher shell
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,14 +20,40 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Install Android SDK
+      - name: Install Android SDK for launcher
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
+      - name: Build launcher debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: GodOfWar-Chains-Android-debug
+          name: GodOfWar-Chains-Launcher
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  build-ppsspp:
+    name: Build native PPSSPP emulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.1'
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Build official PPSSPP Android app
+        run: gradle --no-daemon -p third_party/ppsspp :android:assembleNormalDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GodOfWar-Chains-PPSSPP-Engine
+          path: third_party/ppsspp/android/build/outputs/apk/normal/debug/android-normal-debug.apk
+          if-no-files-found: warn
