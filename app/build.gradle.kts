@@ -30,7 +30,6 @@ android {
             res.srcDir("../third_party/ppsspp/android/res")
             res.srcDir("../third_party/ppsspp/android/src/main/res")
             assets.srcDir("../third_party/ppsspp/assets")
-            proto.srcDir("../third_party/ppsspp/android/src/main/proto")
         }
     }
 }
