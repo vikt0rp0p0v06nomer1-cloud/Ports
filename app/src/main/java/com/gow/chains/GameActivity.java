@@ -38,6 +38,33 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private boolean externalPadConnected = false;
 
     private void preparePpssppConfig() {
+        // One-time balanced profile for Snapdragon 680-class / Helio G85-class
+        // devices. Keep native resolution and expensive post-processing off by
+        // default; users can still raise quality in the in-game graphics menu.
+        android.content.SharedPreferences prefs=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
+        if(!prefs.getBoolean("midrange_profile_v2",false)) {
+            android.content.SharedPreferences.Editor e=prefs.edit();
+            e.putInt("resolution",1)       // PSP native 1x
+             .putInt("anisotropy",0)
+             .putInt("textureScale",0)
+             .putInt("textureType",0)
+             .putInt("msaa",0)
+             .putInt("frameskip",0)
+             .putInt("buffer",1)
+             .putInt("textureFilter",0)
+             .putBoolean("autoFrameskip",true)
+             .putBoolean("vsync",false)
+             .putBoolean("highDepth",false)
+             .putBoolean("deposterize",false)
+             .putBoolean("smart2d",false)
+             .putBoolean("skipBufferEffects",false)
+             .putBoolean("hardwareTransform",true)
+             .putBoolean("softwareSkinning",true)
+             .putBoolean("mipmaps",true)
+             .putBoolean("trueColor",true)
+             .putBoolean("midrange_profile_v2",true)
+             .apply();
+        }
         writeCustomSettings();
     }
 
@@ -193,7 +220,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 }
             }
             if (!externalPadConnected) for (int i=0;i<labels.length;i++) {
-                if (!editMode && org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
+                if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 boolean actionTexture = i >= 5 && i <= 10;
                 if (actionTexture) {
