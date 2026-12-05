@@ -168,7 +168,14 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     p.setShader(new android.graphics.LinearGradient(x-r,y-r,x+r,y+r,
                             new int[]{0x30ffffff,0x00ffffff,0x50000000},null,android.graphics.Shader.TileMode.CLAMP));
                     c.drawCircle(x,y,r-dp(5),p); p.setShader(null);
-                    drawActionIcon(c,i,x,y,r);
+                    boolean pressed = held.containsValue(keys[i]);
+                    if (pressed) {
+                        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(3));
+                        p.setColor(0xffd53a35); c.drawCircle(x,y,r-dp(2),p);
+                        p.setStyle(Paint.Style.FILL); p.setColor(0x55d52d2d);
+                        c.drawCircle(x,y,r-dp(5),p);
+                    }
+                    drawActionIcon(c,i,x,y,r*(pressed ? .91f : 1f));
                 } else {
                     p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(editMode?190:105,30,35,45)); c.drawCircle(x,y,r,p);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(editMode && selected==i ? Color.YELLOW : Color.argb(190,225,215,195)); c.drawCircle(x,y,r,p);
