@@ -669,7 +669,16 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             s=putIni(s,"Sound","GlobalVolume",String.valueOf(p.getInt("volume",8)));
             s=putIni(s,"Sound","AudioLatency",String.valueOf(p.getInt("latency",2)));
             s=putIni(s,"Control","ShowTouchControls","False");
-            try(FileOutputStream out=new FileOutputStream(file)){out.write(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            byte[] configBytes=s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            try(FileOutputStream out=new FileOutputStream(file)){out.write(configBytes);}
+            // PPSSPP builds may resolve the memstick from either app-external or
+            // app-internal storage; keep both SYSTEM config locations synchronized.
+            File internalDir=new File(getFilesDir(),"PSP/SYSTEM");
+            if(!internalDir.exists()) internalDir.mkdirs();
+            File internalFile=new File(internalDir,"ppsspp.ini");
+            if(!internalFile.getCanonicalPath().equals(file.getCanonicalPath())) {
+                try(FileOutputStream out=new FileOutputStream(internalFile)){out.write(configBytes);}
+            }
         } catch(Exception ignored) {}
     }
 
