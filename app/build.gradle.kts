@@ -12,7 +12,20 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.2.0"
-        buildConfigField("String", "FLAVOR", "\"normal\"")
+    }
+    flavorDimensions += "game"
+    productFlavors {
+        create("gow") {
+            dimension = "game"
+            manifestPlaceholders["appLabel"] = "God of War: Chains of Olympus"
+            buildConfigField("boolean", "IS_COD", "false")
+        }
+        create("cod") {
+            dimension = "game"
+            applicationId = "com.cod.roadstovictory"
+            manifestPlaceholders["appLabel"] = "Call of Duty: Roads to Victory"
+            buildConfigField("boolean", "IS_COD", "true")
+        }
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
