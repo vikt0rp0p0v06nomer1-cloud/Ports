@@ -21,7 +21,7 @@
             android:theme="@style/ppsspp_style"
             android:launchMode="singleInstance"
             android:screenOrientation="landscape"
-            android:resizeableActivity="true"
+            android:resizeableActivity="false"
             android:exported="false" />
         <activity android:name="org.ppsspp.ppsspp.ShortcutActivity" android:screenOrientation="landscape" android:label="@string/shortcut_name" android:theme="@style/Theme.ShortcutChooser" android:exported="false" />
         <activity android:name="org.ppsspp.ppsspp.ImageResultProxyActivity" android:screenOrientation="landscape" android:theme="@style/Theme.ProxyTransparent" android:launchMode="standard" android:exported="false" />
