@@ -4,6 +4,19 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.content.Context;
+import android.app.AlertDialog;
+import android.view.InputDevice;
+import android.hardware.input.InputManager;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Button;
+import android.graphics.drawable.GradientDrawable;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.util.Properties;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -16,17 +29,52 @@ import org.json.JSONObject;
 import java.util.HashMap;
 import java.util.Map;
 
-public class GameActivity extends PpssppActivity {
+public class GameActivity extends PpssppActivity implements InputManager.InputDeviceListener {
     private TouchPad touchPad;
+    private InputManager inputManager;
+    private boolean externalPadConnected = false;
+
+    private void preparePpssppConfig() {
+        try {
+            File dir = new File(getFilesDir(), "PSP/SYSTEM");
+            if (!dir.exists()) dir.mkdirs();
+            File ini = new File(dir, "ppsspp.ini");
+            Properties p = new Properties();
+            if (ini.isFile()) try (FileInputStream in = new FileInputStream(ini)) { p.load(in); }
+            p.setProperty("Control.ShowTouchControls", "False");
+            try (FileOutputStream out = new FileOutputStream(ini)) { p.store(out, "Chains of Olympus custom profile"); }
+        } catch (Exception ignored) {}
+    }
+
+    private void refreshGamepadState() {
+        boolean found = false;
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && ((d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (d.getSources() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK)) { found = true; break; }
+        }
+        externalPadConnected = found;
+        if (touchPad != null) { if (found) touchPad.releaseAll(); touchPad.invalidate(); }
+    }
+
+    @Override public void onInputDeviceAdded(int id) { refreshGamepadState(); }
+    @Override public void onInputDeviceRemoved(int id) { refreshGamepadState(); }
+    @Override public void onInputDeviceChanged(int id) { refreshGamepadState(); }
+
+    @Override public void onResume() { super.onResume(); refreshGamepadState(); }
+    @Override public void onPause() { if (touchPad != null) touchPad.releaseAll(); super.onPause(); }
 
     @Override public void onCreate(android.os.Bundle state) {
+        preparePpssppConfig();
         super.onCreate(state);
+        inputManager = (InputManager)getSystemService(Context.INPUT_SERVICE);
+        if (inputManager != null) inputManager.registerInputDeviceListener(this, null);
         touchPad = new TouchPad();
         addContentView(touchPad, new FrameLayout.LayoutParams(-1, -1, Gravity.TOP | Gravity.START));
     }
 
     @Override public void onDestroy() {
         if (touchPad != null) touchPad.releaseAll();
+        if (inputManager != null) inputManager.unregisterInputDeviceListener(this);
         super.onDestroy();
     }
 
@@ -74,6 +122,8 @@ public class GameActivity extends PpssppActivity {
 
         private float menuX() { return getWidth() * .5f; }
         private float menuY() { return dp(38); }
+        private float stopX() { return getWidth() - dp(72); }
+        private boolean inStop(float x,float y) { float dx=x-stopX(),dy=y-menuY(); return dx*dx+dy*dy<dp(34)*dp(34); }
         private boolean inMenu(float x,float y) {
             float dx=x-menuX(), dy=y-menuY();
             return dx*dx+dy*dy < dp(62)*dp(62);
@@ -109,17 +159,20 @@ public class GameActivity extends PpssppActivity {
                     for(float y=0;y<getHeight();y+=step)c.drawLine(0,y,getWidth(),y,p);
                 }
             }
-            for (int i=0;i<labels.length;i++) {
+            if (!externalPadConnected) for (int i=0;i<labels.length;i++) {
                 float x=centers[i][0]*getWidth(), y=centers[i][1]*getHeight(), r=radius(i);
                 p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(editMode?190:105,30,35,45)); c.drawCircle(x,y,r,p);
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(editMode && selected==i ? Color.YELLOW : Color.argb(190,225,215,195)); c.drawCircle(x,y,r,p);
                 p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTypeface(Typeface.DEFAULT_BOLD);
                 p.setTextAlign(Paint.Align.CENTER); p.setTextSize(dp(i==0?10:14)); c.drawText(labels[i],x,y+dp(5),p);
+                if (i==0) { p.setColor(Color.argb(210,245,190,95)); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
             }
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
             c.drawRoundRect(menuX()-dp(58),menuY()-dp(17),menuX()+dp(58),menuY()+dp(17),dp(12),dp(12),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(11));
             c.drawText(editMode ? "ГОТОВО" : "МЕНЮ",menuX(),menuY()+dp(4),p);
+            p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(34),menuY()-dp(17),stopX()+dp(34),menuY()+dp(17),dp(12),dp(12),p);
+            p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10)); c.drawText("СТОП",stopX(),menuY()+dp(4),p);
             if(editMode) {
                 p.setColor(Color.WHITE); p.setTextSize(dp(12));
                 c.drawText("Перетаскивай кнопки • позиции сохраняются",getWidth()/2f,getHeight()-dp(18),p);
@@ -144,6 +197,7 @@ public class GameActivity extends PpssppActivity {
         private void setAnalog(float x,float y) {
             analogValues[0]=Math.max(-1f,Math.min(1f,x));
             analogValues[1]=Math.max(-1f,Math.min(1f,y));
+            knobX=analogValues[0]; knobY=analogValues[1]; invalidate();
             NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,analogAxes,analogValues,2);
         }
         private void clearAnalog(){setAnalog(0,0);}
@@ -206,5 +260,49 @@ public class GameActivity extends PpssppActivity {
             return true;
         }
         void releaseAll(){for(Integer k:held.values())key(k,false);held.clear();analogPointer=-1;clearAnalog();}
+    }
+
+    private void showStopSettings() {
+        NativeApp.pause();
+        final int[] resolution = {getSharedPreferences("gow_audio_video", MODE_PRIVATE).getInt("resolution", 1)};
+        final int[] frameskip = {getSharedPreferences("gow_audio_video", MODE_PRIVATE).getInt("frameskip", 0)};
+        final int[] volume = {getSharedPreferences("gow_audio_video", MODE_PRIVATE).getInt("volume", 8)};
+        final int[] latency = {getSharedPreferences("gow_audio_video", MODE_PRIVATE).getInt("latency", 2)};
+        LinearLayout panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(28,22,28,12);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff182b3b,0xff07131f}); bg.setCornerRadius(24); panel.setBackground(bg);
+        TextView title = new TextView(this); title.setText("CHAINS OF OLYMPUS  •  ПАУЗА"); title.setTextColor(0xffffd18a); title.setTextSize(18); title.setTypeface(Typeface.DEFAULT_BOLD); panel.addView(title);
+        TextView subtitle = new TextView(this); subtitle.setText("НАСТРОЙКИ ИЗОБРАЖЕНИЯ И ЗВУКА"); subtitle.setTextColor(Color.WHITE); subtitle.setPadding(0,10,0,8); panel.addView(subtitle);
+        addSetting(panel,"Разрешение рендера  •  "+(resolution[0]+1)+"×",1,3,resolution[0],v->{resolution[0]=v;});
+        addSetting(panel,"Пропуск кадров  •  "+frameskip[0],0,3,frameskip[0],v->{frameskip[0]=v;});
+        addSetting(panel,"Громкость  •  "+(volume[0]*10)+"%",0,10,volume[0],v->{volume[0]=v;});
+        addSetting(panel,"Задержка звука  •  "+latency[0],0,4,latency[0],v->{latency[0]=v;});
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(panel).setNegativeButton("ПРОДОЛЖИТЬ",(d,w)->NativeApp.resume()).setPositiveButton("СОХРАНИТЬ",(d,w)->{
+            getSharedPreferences("gow_audio_video",MODE_PRIVATE).edit().putInt("resolution",resolution[0]).putInt("frameskip",frameskip[0]).putInt("volume",volume[0]).putInt("latency",latency[0]).apply();
+            writeCustomSettings(resolution[0],frameskip[0],volume[0],latency[0]);
+            new AlertDialog.Builder(this).setTitle("НАСТРОЙКИ СОХРАНЕНЫ").setMessage("Параметры рендера и аудио записаны в профиль игры. Полностью перезапусти игру, чтобы применить их.").setPositiveButton("ПОНЯТНО",(a,b)->NativeApp.resume()).show();
+        }).create();
+        dialog.setOnCancelListener(d->NativeApp.resume()); dialog.show();
+    }
+
+    private interface ValueChanged { void change(int value); }
+    private void addSetting(LinearLayout panel,String label,int min,int max,int value,ValueChanged changed) {
+        TextView text = new TextView(this); text.setText(label); text.setTextColor(Color.WHITE); text.setPadding(0,12,0,0); panel.addView(text);
+        SeekBar bar = new SeekBar(this); bar.setMax(max-min); bar.setProgress(value-min); bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){ public void onProgressChanged(SeekBar s,int p,boolean user){changed.change(p+min); text.setText(label.substring(0,label.indexOf("  •"))+"  •  "+(p+min));} public void onStartTrackingTouch(SeekBar s){} public void onStopTrackingTouch(SeekBar s){} }); panel.addView(bar);
+    }
+
+    private void writeCustomSettings(int resolution,int frameskip,int volume,int latency) {
+        try {
+            File dir=new File(getFilesDir(),"PSP/SYSTEM"); if(!dir.exists())dir.mkdirs(); File file=new File(dir,"ppsspp.ini");
+            String old=""; if(file.isFile()){byte[] data=new byte[(int)Math.min(file.length(),1024*1024)]; try(FileInputStream in=new FileInputStream(file)){int n=in.read(data); if(n>0)old=new String(data,0,n,java.nio.charset.StandardCharsets.UTF_8);}}
+            String updated=putIni(old,"Graphics","InternalResolution",String.valueOf(resolution+1)); updated=putIni(updated,"Graphics","FrameSkip",String.valueOf(frameskip)); updated=putIni(updated,"Audio","GlobalVolume",String.valueOf(volume)); updated=putIni(updated,"Audio","AudioLatency",String.valueOf(latency)); updated=putIni(updated,"Control","ShowTouchControls","False");
+            try(FileOutputStream out=new FileOutputStream(file)){out.write(updated.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+        } catch(Exception ignored) {}
+    }
+    private String putIni(String source,String section,String key,String value) {
+        String[] lines=source.split("\\r?\\n"); StringBuilder out=new StringBuilder(); boolean in=false,foundSection=false,foundKey=false;
+        for(String line:lines){String t=line.trim(); if(t.startsWith("[")&&t.endsWith("]")){if(in&&!foundKey){out.append(key).append(" = ").append(value).append('\\n');foundKey=true;} in=t.equalsIgnoreCase("["+section+"]"); if(in)foundSection=true;}
+            if(in&&t.toLowerCase().startsWith(key.toLowerCase()+" ")){out.append(key).append(" = ").append(value).append('\\n');foundKey=true;} else out.append(line).append('\\n');}
+        if(!foundSection){out.append('[').append(section).append("]\\n");out.append(key).append(" = ").append(value).append('\\n');} else if(in&&!foundKey)out.append(key).append(" = ").append(value).append('\\n'); return out.toString();
+    }
     }
 }
