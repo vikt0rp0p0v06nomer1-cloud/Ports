@@ -107,7 +107,7 @@ class MainActivity : Activity() {
                 selectedGame = uri
                 getSharedPreferences("game", MODE_PRIVATE).edit().putString("uri", uri.toString()).apply()
                 launchButton.isEnabled = true
-                info.text = "ОБРАЗ ВЫБРАН: $name\nМожно передать файл установленному PPSSPP."
+                info.text = "ОБРАЗ ВЫБРАН: $name\nОбраз сохранён для запуска в приложении."
                 Toast.makeText(this, "Образ сохранён", Toast.LENGTH_SHORT).show()
             }
         }
@@ -120,7 +120,7 @@ class MainActivity : Activity() {
         }
         // Start the PPSSPP Activity packaged in this APK. Never resolve an external ACTION_VIEW handler.
         val intent = Intent().apply {
-            setClassName(packageName, "org.ppsspp.ppsspp.PpssppActivity")
+            setClassName(packageName, "com.gow.chains.GameActivity")
             data = uri
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
