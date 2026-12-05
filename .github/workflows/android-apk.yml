@@ -55,7 +55,7 @@ jobs:
           # Build the official native core against the stable SDK on hosted runners.
           sed -i 's/compileSdk = 37/compileSdk = 35/; s/targetSdk = 37/targetSdk = 35/' third_party/ppsspp/android/build.gradle.kts
           cd third_party/ppsspp
-          ./gradlew --no-daemon :android:assembleNormalDebug
+          ./gradlew --no-daemon -PANDROID_VERSION_CODE=10000 -PANDROID_VERSION_NAME=1.0.0 :android:assembleNormalDebug
       - uses: actions/upload-artifact@v4
         with:
           name: GodOfWar-Chains-PPSSPP-Engine
