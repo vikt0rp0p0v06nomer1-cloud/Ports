@@ -23,9 +23,9 @@
             android:screenOrientation="landscape"
             android:resizeableActivity="true"
             android:exported="false" />
-        <activity android:name="org.ppsspp.ppsspp.ShortcutActivity" android:label="@string/shortcut_name" android:theme="@style/Theme.ShortcutChooser" android:exported="false" />
-        <activity android:name="org.ppsspp.ppsspp.ImageResultProxyActivity" android:theme="@style/Theme.ProxyTransparent" android:launchMode="standard" android:exported="false" />
-        <activity android:name="org.ppsspp.ppsspp.DocumentResultProxyActivity" android:theme="@style/Theme.ProxyTransparent" android:launchMode="standard" android:exported="false" />
+        <activity android:name="org.ppsspp.ppsspp.ShortcutActivity" android:screenOrientation="landscape" android:label="@string/shortcut_name" android:theme="@style/Theme.ShortcutChooser" android:exported="false" />
+        <activity android:name="org.ppsspp.ppsspp.ImageResultProxyActivity" android:screenOrientation="landscape" android:theme="@style/Theme.ProxyTransparent" android:launchMode="standard" android:exported="false" />
+        <activity android:name="org.ppsspp.ppsspp.DocumentResultProxyActivity" android:screenOrientation="landscape" android:theme="@style/Theme.ProxyTransparent" android:launchMode="standard" android:exported="false" />
         <receiver android:name="org.ppsspp.ppsspp.AchievementsHostOverrideReceiver" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
