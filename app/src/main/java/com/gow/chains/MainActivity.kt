@@ -185,10 +185,10 @@ class MainActivity : Activity() {
                 val bw = (w - gap * 5f) / 4f
                 val bh = 38f * density
                 val top = 8f * density
-                drawPill(gap, top, gap + bw, top + bh, "− РАЗМЕР")
-                drawPill(gap * 2 + bw, top, gap * 2 + bw * 2, top + bh, "+ РАЗМЕР")
-                drawPill(gap * 3 + bw * 2, top, gap * 3 + bw * 3, top + bh, if (gridEnabled) "СЕТКА ✓" else "СЕТКА")
-                drawPill(gap * 4 + bw * 3, top, w - gap, top + bh, "СБРОС")
+                drawPill(c, gap, top, gap + bw, top + bh, "− РАЗМЕР")
+                drawPill(c, gap * 2 + bw, top, gap * 2 + bw * 2, top + bh, "+ РАЗМЕР")
+                drawPill(c, gap * 3 + bw * 2, top, gap * 3 + bw * 3, top + bh, if (gridEnabled) "СЕТКА ✓" else "СЕТКА")
+                drawPill(c, gap * 4 + bw * 3, top, w - gap, top + bh, "СБРОС")
             }
 
             for (i in labels.indices) {
