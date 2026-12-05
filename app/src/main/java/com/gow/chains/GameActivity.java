@@ -170,6 +170,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     textures[i]=Math.max(0,Math.min(2,item.optInt("texture",0)));
                 }
             } catch (Exception ignored) {}
+            swipeCenterX=prefs.getFloat("swipe_x",.7825f);
+            swipeCenterY=prefs.getFloat("swipe_y",.6525f);
         }
 
         private float fastX() { return getWidth() * .80f; }
