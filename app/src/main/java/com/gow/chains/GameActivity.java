@@ -121,6 +121,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private int gesturePointer = -1;
         private int gestureKey = -1;
         private float gestureStartX, gestureStartY, gestureCurrentX, gestureCurrentY, gestureMaxDistance;
+        private float swipeCenterX=.7825f, swipeCenterY=.6525f;
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
@@ -128,7 +129,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         TouchPad() {
             super(GameActivity.this);
             setBackgroundColor(Color.TRANSPARENT);
-            setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            // The activity window is already hardware accelerated; avoid a full-screen offscreen layer.
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
             android.content.SharedPreferences prefs = getSharedPreferences("psp_layout", MODE_PRIVATE);
             String saved = prefs.getString("positions", null);
@@ -138,7 +139,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     JSONObject item = array.getJSONObject(i);
                     centers[i][0]=(float)item.optDouble("x",centers[i][0]);
                     centers[i][1]=(float)item.optDouble("y",centers[i][1]);
-                    sizes[i]=Math.max(.65f,Math.min(1.55f,(float)item.optDouble("size",1f)));
+                    sizes[i]=Math.max(.65f,Math.min(1.65f,(float)item.optDouble("size",1f)));
                     textures[i]=Math.max(0,Math.min(2,item.optInt("texture",0)));
                 }
             } catch (Exception ignored) {}
@@ -170,7 +171,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     array.put(item);
                 }
                 getSharedPreferences("psp_layout", MODE_PRIVATE).edit()
-                    .putString("positions", array.toString()).apply();
+                    .putString("positions", array.toString())\n                    .putFloat("swipe_x",swipeCenterX).putFloat("swipe_y",swipeCenterY).apply();
             } catch (org.json.JSONException ignored) {
                 // Keep the current layout in memory if serialization fails.
             }
@@ -192,7 +193,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 }
             }
             if (!externalPadConnected) for (int i=0;i<labels.length;i++) {
-                if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
+                if (!editMode && org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 boolean actionTexture = i >= 5 && i <= 10;
                 if (actionTexture) {
@@ -201,9 +202,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     int top=texture==1?0xff555b63:(texture==2?0xff66503a:0xff45403d);
                     int mid=texture==1?0xff202a35:(texture==2?0xff34251b:0xff171719);
                     int edge=texture==1?0xff080d14:(texture==2?0xff120d09:0xff08090b);
-                    p.setShader(new android.graphics.RadialGradient(x-r*.28f,y-r*.34f,r*1.55f,
-                            new int[]{top,mid,edge},null,android.graphics.Shader.TileMode.CLAMP));
-                    c.drawCircle(x,y,r,p); p.setShader(null);
+                    // Avoid allocating a RadialGradient for every button on every frame.
+                    p.setColor(mid); c.drawCircle(x,y,r,p);
+                    p.setColor(top); c.drawCircle(x-r*.22f,y-r*.28f,r*.56f,p);
+                    p.setColor(edge); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.2f)); c.drawCircle(x,y,r-dp(2),p);
+                    p.setStyle(Paint.Style.FILL);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2.2f));
                     int trim=texture==1?0xff9eb4c6:(texture==2?0xffd0a15b:0xffaaa39a);
                     p.setColor(editMode && selected==i ? Color.YELLOW : trim); c.drawCircle(x,y,r-dp(1),p);
@@ -230,7 +233,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 }
                 if (i==0) { p.setColor(Color.argb(210,245,190,95)); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
             }
-            if (org.ppsspp.ppsspp.BuildConfig.IS_COD && !externalPadConnected) drawSwipeActionZone(c);
+            if (org.ppsspp.ppsspp.BuildConfig.IS_COD && (!externalPadConnected || editMode)) drawSwipeActionZone(c);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
             c.drawRoundRect(menuX()-dp(58),menuY()-dp(17),menuX()+dp(58),menuY()+dp(17),dp(12),dp(12),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(11));
@@ -262,7 +265,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     c.drawText(caption,cx[j],by+dp(3),p);
                 }
                 p.setColor(Color.WHITE); p.setTextSize(dp(10));
-                String selectedName=selected>=0?("ВЫБРАНО: "+editorNames[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ И ПЕРЕТАЩИ ЕЁ";
+                String selectedName=selected==13?"ВЫБРАНО: ЗОНА СВАЙПА — ПЕРЕТАЩИ ЕЁ":(selected>=0?("ВЫБРАНО: "+editorNames[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ ИЛИ ЗОНУ СВАЙПА");
                 c.drawText(selectedName,getWidth()/2f,dp(61),p);
             }
         }
@@ -343,17 +346,18 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
         // COD uses a broad gesture surface, not a virtual stick: no thumb knob,
         // circular base or fixed directional buttons are drawn.
+        private float swipeLeft(){return swipeCenterX*getWidth()-getWidth()*.2025f;}
+        private float swipeRight(){return swipeCenterX*getWidth()+getWidth()*.2025f;}
+        private float swipeTop(){return swipeCenterY*getHeight()-getHeight()*.3125f;}
+        private float swipeBottom(){return swipeCenterY*getHeight()+getHeight()*.3125f;}
         private void drawSwipeActionZone(Canvas c) {
-            float left=getWidth()*.58f, top=getHeight()*.34f;
-            float right=getWidth()*.985f, bottom=getHeight()*.965f;
+            float left=swipeLeft(), top=swipeTop(), right=swipeRight(), bottom=swipeBottom();
             p.setStyle(Paint.Style.FILL);
-            p.setColor(Color.argb(13,210,225,238));
+            p.setColor(editMode&&selected==13?Color.argb(35,255,190,105):Color.argb(13,210,225,238));
             c.drawRoundRect(left,top,right,bottom,dp(18),dp(18),p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.2f));
-            p.setColor(Color.argb(42,225,232,238));
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(editMode&&selected==13?2.5f:1.2f));
+            p.setColor(editMode&&selected==13?0xffffc477:Color.argb(48,225,232,238));
             c.drawRoundRect(left,top,right,bottom,dp(18),dp(18),p);
-            // Minimal corner marks keep the gesture area discoverable without
-            // looking like a control pad.
             p.setStrokeWidth(dp(2.2f)); p.setColor(Color.argb(95,235,240,245));
             float k=dp(13), len=dp(19);
             c.drawLine(left+k,top+k,left+k+len,top+k,p); c.drawLine(left+k,top+k,left+k,top+k+len,p);
@@ -362,16 +366,14 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.drawLine(right-k,bottom-k,right-k-len,bottom-k,p); c.drawLine(right-k,bottom-k,right-k,bottom-k-len,p);
             p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(9));
-            p.setColor(Color.argb(105,255,255,255));
-            c.drawText("ПРОВЕДИ В СТОРОНУ ДЕЙСТВИЯ",(left+right)*.5f,bottom-dp(13),p);
+            p.setColor(Color.argb(editMode&&selected==13?230:105,255,255,255));
+            c.drawText(editMode?"ЗОНА ЖЕСТОВ — ПЕРЕТАЩИ":"ПРОВЕДИ В СТОРОНУ ДЕЙСТВИЯ",(left+right)*.5f,bottom-dp(13),p);
             if(gesturePointer>=0) {
                 float ex=gestureCurrentX, ey=gestureCurrentY;
-                float dx=ex-gestureStartX, dy=ey-gestureStartY;
                 p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
                 p.setStrokeWidth(dp(5)); p.setColor(Color.argb(210,255,190,105));
                 c.drawLine(gestureStartX,gestureStartY,ex,ey,p);
-                p.setStyle(Paint.Style.FILL);
-                c.drawCircle(gestureStartX,gestureStartY,dp(5),p);
+                p.setStyle(Paint.Style.FILL); c.drawCircle(gestureStartX,gestureStartY,dp(5),p);
                 if(gestureKey>=0) {
                     p.setTextSize(dp(13)); p.setColor(Color.WHITE);
                     String action=gestureKey==KeyEvent.KEYCODE_BUTTON_Y?"△  СИЛЬНАЯ":gestureKey==KeyEvent.KEYCODE_BUTTON_B?"○  ЗАХВАТ":gestureKey==KeyEvent.KEYCODE_BUTTON_A?"×  ПРЫЖОК":"□  АТАКА";
@@ -380,7 +382,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
         }
         private boolean inSwipeActionZone(float x,float y) {
-            return x>getWidth()*.56f && y>getHeight()*.30f && y<getHeight()*.98f;
+            return x>=swipeLeft() && x<=swipeRight() && y>=swipeTop() && y<=swipeBottom();
         }
         private void updateSwipeAction(float x,float y) {
             gestureCurrentX=x; gestureCurrentY=y;
@@ -396,6 +398,13 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             gestureKey=next;
             key(gestureKey,true);
             invalidate();
+        }
+        private int editorToolAt(float x,float y) {
+            float by=dp(88), bh=dp(28), buttonW=Math.min(dp(66),getWidth()*.11f);
+            if(Math.abs(y-by)>bh*.5f+dp(7)) return -1;
+            float[] cx={getWidth()*.24f,getWidth()*.37f,getWidth()*.50f,getWidth()*.63f,getWidth()*.76f};
+            for(int i=0;i<cx.length;i++) if(Math.abs(x-cx[i])<=buttonW*.5f+dp(8)) return i;
+            return -1;
         }
         private int hit(float x,float y) {
             int best=-1; float dist=Float.MAX_VALUE;
@@ -429,22 +438,30 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if (action==MotionEvent.ACTION_DOWN) {
                     float tx=e.getX(), ty=e.getY(), toolbarY=dp(88);
                     if (inMenu(tx,ty)) { saveLayout(); editMode=false; selected=-1; invalidate(); return true; }
-                    if (Math.abs(ty-toolbarY)<dp(30)) {
-                        if(tx<getWidth()*.20f) grid=!grid;
-                        else if(tx<getWidth()*.40f && selected>=0) sizes[selected]=Math.max(.60f,sizes[selected]-.10f);
-                        else if(tx<getWidth()*.60f && selected>=0) sizes[selected]=Math.min(1.65f,sizes[selected]+.10f);
-                        else if(tx<getWidth()*.80f && selected>=5 && selected<=10) textures[selected]=(textures[selected]+1)%3;
-                        else if(tx>=getWidth()*.80f) {
-                            if(selected>=0) { centers[selected][0]=defaults[selected][0]; centers[selected][1]=defaults[selected][1]; sizes[selected]=1f; textures[selected]=0; }
-                            else { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} }
+                    int tool=editorToolAt(tx,ty);
+                    if(tool>=0) {
+                        if(tool==0) grid=!grid;
+                        else if(tool==1 && selected>=0 && selected<centers.length) sizes[selected]=Math.max(.60f,sizes[selected]-.10f);
+                        else if(tool==2 && selected>=0 && selected<centers.length) sizes[selected]=Math.min(1.65f,sizes[selected]+.10f);
+                        else if(tool==3 && selected>=5 && selected<=10) textures[selected]=(textures[selected]+1)%3;
+                        else if(tool==4) {
+                            if(selected==13) { swipeCenterX=.7825f; swipeCenterY=.6525f; }
+                            else if(selected>=0 && selected<centers.length) { centers[selected][0]=defaults[selected][0]; centers[selected][1]=defaults[selected][1]; sizes[selected]=1f; textures[selected]=0; }
+                            else { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} swipeCenterX=.7825f; swipeCenterY=.6525f; }
                         }
                         saveLayout(); invalidate(); return true;
                     }
                     selected=hit(tx,ty);
-                    if(selected>=0) { dragDx=centers[selected][0]*getWidth()-e.getX(); dragDy=centers[selected][1]*getHeight()-e.getY(); }
+                    if(selected>=0 && selected<centers.length) { dragDx=centers[selected][0]*getWidth()-tx; dragDy=centers[selected][1]*getHeight()-ty; }
+                    else if(selected==13) { dragDx=swipeCenterX*getWidth()-tx; dragDy=swipeCenterY*getHeight()-ty; }
                     invalidate(); return true;
                 }
-                if(action==MotionEvent.ACTION_MOVE && selected>=0) {
+                if(action==MotionEvent.ACTION_MOVE && selected==13) {
+                    swipeCenterX=Math.max(.25f,Math.min(.78f,(e.getX()+dragDx)/Math.max(1,getWidth())));
+                    swipeCenterY=Math.max(.34f,Math.min(.67f,(e.getY()+dragDy)/Math.max(1,getHeight())));
+                    invalidate(); return true;
+                }
+                if(action==MotionEvent.ACTION_MOVE && selected>=0 && selected<centers.length) {
                     float marginX=(radius(selected)+dp(4))/Math.max(1,getWidth());
                     float marginY=(radius(selected)+dp(8))/Math.max(1,getHeight());
                     float nx=Math.max(marginX,Math.min(1f-marginX,(e.getX()+dragDx)/getWidth()));
