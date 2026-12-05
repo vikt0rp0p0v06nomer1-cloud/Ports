@@ -400,100 +400,202 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         final android.content.SharedPreferences prefs = getSharedPreferences("gow_audio_video", MODE_PRIVATE);
         final java.util.Map<String,Integer> values = new java.util.HashMap<>();
         final java.util.Map<String,Boolean> toggles = new java.util.HashMap<>();
-        LinearLayout content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(24,20,24,16);
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xff1b3042,0xff08131f}); bg.setCornerRadius(22); content.setBackground(bg);
-        TextView title = new TextView(this); title.setText("GOD OF WAR  •  ПАУЗА");
-        title.setTextColor(0xffffd18a); title.setTextSize(20); title.setTypeface(Typeface.DEFAULT_BOLD); content.addView(title);
-        TextView hint = new TextView(this); hint.setText("РАСШИРЕННЫЕ НАСТРОЙКИ ГРАФИКИ");
-        hint.setTextColor(0xffeeeeee); hint.setTextSize(12); hint.setPadding(0,8,0,12); content.addView(hint);
+        final android.app.Dialog dialog = new android.app.Dialog(this);
+        final int gold = 0xffffc477, pale = 0xffeee2cc, muted = 0xff9d9282, red = 0xffa83232;
+        final android.graphics.drawable.GradientDrawable panelBg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xff24201d,0xff100f10});
+        panelBg.setStroke(dpStatic(1),0xff75553a);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setPadding(dpStatic(12),dpStatic(10),dpStatic(12),dpStatic(10));
+        root.setBackgroundColor(0xff09090b);
 
-        addSection(content,"СОХРАНЕНИЕ ПРОГРЕССА");
-        final int[] saveSlot = {Math.max(0, Math.min(4, getSharedPreferences("gow_states", MODE_PRIVATE).getInt("slot", 0)))};
-        LinearLayout slotRow = new LinearLayout(this);
-        slotRow.setGravity(Gravity.CENTER_VERTICAL);
-        Button prevSlot = new Button(this); prevSlot.setText("−");
-        TextView slotLabel = new TextView(this); slotLabel.setTextColor(Color.WHITE); slotLabel.setTextSize(15);
-        slotLabel.setGravity(Gravity.CENTER); slotLabel.setText("СЛОТ " + (saveSlot[0] + 1));
-        Button nextSlot = new Button(this); nextSlot.setText("+");
-        slotRow.addView(prevSlot, new LinearLayout.LayoutParams(dpStatic(64), dpStatic(48)));
-        slotRow.addView(slotLabel, new LinearLayout.LayoutParams(0, dpStatic(48), 1));
-        slotRow.addView(nextSlot, new LinearLayout.LayoutParams(dpStatic(64), dpStatic(48)));
-        content.addView(slotRow);
-        LinearLayout stateActions = new LinearLayout(this);
-        stateActions.setGravity(Gravity.CENTER);
-        Button saveState = new Button(this); saveState.setText("СОХРАНИТЬ");
-        Button loadState = new Button(this); loadState.setText("ЗАГРУЗИТЬ");
-        stateActions.addView(saveState, new LinearLayout.LayoutParams(0, dpStatic(50), 1));
-        stateActions.addView(loadState, new LinearLayout.LayoutParams(0, dpStatic(50), 1));
-        content.addView(stateActions);
-        Runnable refreshSlot = () -> {
-            slotLabel.setText("СЛОТ " + (saveSlot[0] + 1));
-            getSharedPreferences("gow_states", MODE_PRIVATE).edit().putInt("slot", saveSlot[0]).apply();
-        };
-        View.OnClickListener changeSlot = v -> {
-            boolean previous = v == prevSlot;
-            saveSlot[0] = (saveSlot[0] + (previous ? 4 : 1)) % 5;
-            sendPpssppHotkey(previous ? KeyEvent.KEYCODE_F1 : KeyEvent.KEYCODE_F3);
-            refreshSlot.run();
-        };
-        prevSlot.setOnClickListener(changeSlot);
-        nextSlot.setOnClickListener(changeSlot);
-        saveState.setOnClickListener(v -> {
-            sendPpssppHotkey(KeyEvent.KEYCODE_F2);
-            Toast.makeText(this, "Сохранение в слот " + (saveSlot[0] + 1) + " запрошено", Toast.LENGTH_SHORT).show();
-        });
-        loadState.setOnClickListener(v -> new AlertDialog.Builder(this)
-            .setTitle("ЗАГРУЗИТЬ СОХРАНЕНИЕ")
-            .setMessage("Загрузить состояние из слота " + (saveSlot[0] + 1) + "? Текущий прогресс будет заменён.")
-            .setNegativeButton("ОТМЕНА", null)
-            .setPositiveButton("ЗАГРУЗИТЬ", (dlg, which) -> {
-                sendPpssppHotkey(KeyEvent.KEYCODE_F4);
-                Toast.makeText(this, "Загрузка из слота " + (saveSlot[0] + 1) + " запрошена", Toast.LENGTH_SHORT).show();
-            }).show());
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.VERTICAL);
+        nav.setPadding(dpStatic(10),dpStatic(12),dpStatic(10),dpStatic(10));
+        nav.setBackground(panelBg);
+        LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(dpStatic(190),-1);
+        navLp.rightMargin=dpStatic(10); root.addView(nav,navLp);
 
-        addSection(content,"КАЧЕСТВО ИЗОБРАЖЕНИЯ");
-        addSetting(content,values,"resolution","Внутреннее разрешение PSP",1,5,prefs.getInt("resolution",1),new String[]{"1×","2×","3×","4×","5×"});
-        addSetting(content,values,"anisotropy","Анизотропная фильтрация",0,4,prefs.getInt("anisotropy",0),new String[]{"Выкл.","2×","4×","8×","16×"});
-        addSetting(content,values,"textureFilter","Фильтрация текстур",0,3,prefs.getInt("textureFilter",1),new String[]{"Авто","Ближайшая","Линейная","Макс. качество"});
-        addSetting(content,values,"textureScale","Масштабирование текстур",0,5,prefs.getInt("textureScale",0),new String[]{"Выкл.","2×","3×","4×","5×","6×"});
-        addSetting(content,values,"textureType","Алгоритм масштабирования",0,3,prefs.getInt("textureType",0),new String[]{"xBRZ","Hybrid","Bicubic","Hybrid + Bicubic"});
-        addSetting(content,values,"msaa","Сглаживание MSAA",0,4,prefs.getInt("msaa",0),new String[]{"Выкл.","2×","4×","8×","16×"});
+        TextView crest = new TextView(this);
+        crest.setText("GOD OF WAR");
+        crest.setTextColor(gold); crest.setTextSize(19); crest.setTypeface(Typeface.DEFAULT_BOLD);
+        crest.setGravity(Gravity.CENTER); crest.setPadding(0,dpStatic(8),0,dpStatic(2)); nav.addView(crest);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("CHAINS OF OLYMPUS");
+        subtitle.setTextColor(muted); subtitle.setTextSize(9); subtitle.setGravity(Gravity.CENTER);
+        subtitle.setLetterSpacing(.18f); nav.addView(subtitle);
+        View divider = new View(this); divider.setBackgroundColor(0xff79513a);
+        LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(-1,dpStatic(1));
+        lineLp.setMargins(dpStatic(8),dpStatic(12),dpStatic(8),dpStatic(12)); nav.addView(divider,lineLp);
 
-        addSection(content,"ПРОИЗВОДИТЕЛЬНОСТЬ");
-        addSetting(content,values,"frameskip","Пропуск кадров",0,4,prefs.getInt("frameskip",0),new String[]{"Выкл.","1","2","3","4"});
-        addSetting(content,values,"backend","Графический API",0,1,prefs.getInt("backend",0),new String[]{"OpenGL","Vulkan"});
-        addSetting(content,values,"buffer","Буфер команд GPU",0,2,prefs.getInt("buffer",1),new String[]{"Без буфера","1 кадр","2 кадра"});
-        addSetting(content,values,"volume","Громкость",0,10,prefs.getInt("volume",8),new String[]{"0%","10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"});
-        addSetting(content,values,"latency","Задержка звука",0,4,prefs.getInt("latency",2),new String[]{"Минимальная","Низкая","Средняя","Высокая","Макс."});
+        TextView sectionLabel = new TextView(this);
+        sectionLabel.setText("ПАУЗА  /  НАСТРОЙКИ"); sectionLabel.setTextColor(muted);
+        sectionLabel.setTextSize(9); sectionLabel.setPadding(dpStatic(8),0,0,dpStatic(8)); nav.addView(sectionLabel);
 
-        addSection(content,"ДОПОЛНИТЕЛЬНАЯ ОБРАБОТКА");
-        addToggle(content,toggles,"autoFrameskip","Автоматический пропуск кадров",prefs.getBoolean("autoFrameskip",false));
-        addToggle(content,toggles,"vsync","Вертикальная синхронизация",prefs.getBoolean("vsync",false));
-        addToggle(content,toggles,"mipmaps","Mipmapping текстур",prefs.getBoolean("mipmaps",true));
-        addToggle(content,toggles,"deposterize","Устранение цветовых полос",prefs.getBoolean("deposterize",false));
-        addToggle(content,toggles,"smart2d","Умная фильтрация 2D",prefs.getBoolean("smart2d",false));
-        addToggle(content,toggles,"highDepth","Высокоточная глубина",prefs.getBoolean("highDepth",true));
-        addToggle(content,toggles,"hardwareTransform","Аппаратная обработка геометрии",prefs.getBoolean("hardwareTransform",true));
-        addToggle(content,toggles,"softwareSkinning","Программная обработка скелета",prefs.getBoolean("softwareSkinning",true));
-        addToggle(content,toggles,"skipBufferEffects","Пропуск эффектов буфера (быстрее, возможны артефакты)",prefs.getBoolean("skipBufferEffects",false));
-        addToggle(content,toggles,"trueColor","Полная точность цвета",prefs.getBoolean("trueColor",true));
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.setPadding(dpStatic(16),dpStatic(12),dpStatic(16),dpStatic(8));
+        main.setBackground(panelBg);
+        root.addView(main,new LinearLayout.LayoutParams(0,-1,1f));
+
+        TextView pageTitle = new TextView(this);
+        pageTitle.setTextColor(gold); pageTitle.setTextSize(20);
+        pageTitle.setTypeface(Typeface.DEFAULT_BOLD); main.addView(pageTitle);
+        TextView pageHint = new TextView(this);
+        pageHint.setTextColor(muted); pageHint.setTextSize(10);
+        pageHint.setPadding(0,dpStatic(3),0,dpStatic(8)); main.addView(pageHint);
 
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.setFillViewport(true); scroll.setBackgroundColor(Color.TRANSPARENT); scroll.addView(content);
-        AlertDialog dialog = new AlertDialog.Builder(this).setView(scroll)
-            .setNegativeButton("ПРОДОЛЖИТЬ",(d,w)->NativeApp.resume())
-            .setPositiveButton("СОХРАНИТЬ",(d,w)->{
-                android.content.SharedPreferences.Editor edit=prefs.edit();
-                for(java.util.Map.Entry<String,Integer> e:values.entrySet()) edit.putInt(e.getKey(),e.getValue());
-                for(java.util.Map.Entry<String,Boolean> e:toggles.entrySet()) edit.putBoolean(e.getKey(),e.getValue());
-                edit.apply(); writeCustomSettings();
-                new AlertDialog.Builder(this).setTitle("ПРОФИЛЬ СОХРАНЁН")
-                    .setMessage("Настройки записаны в профиль God of War. Графические параметры применятся после перезапуска игры.")
-                    .setPositiveButton("ПОНЯТНО",(a,b)->NativeApp.resume()).show();
-            }).create();
-        dialog.setOnCancelListener(d->NativeApp.resume()); dialog.show();
+        scroll.setFillViewport(false);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dpStatic(4),dpStatic(4),dpStatic(10),dpStatic(12));
+        scroll.addView(page);
+        main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
+        footer.setPadding(0,dpStatic(8),0,0);
+        main.addView(footer);
+        Button resume = new Button(this); resume.setText("ВОЗОБНОВИТЬ");
+        Button save = new Button(this); save.setText("СОХРАНИТЬ");
+        footer.addView(resume,new LinearLayout.LayoutParams(dpStatic(150),dpStatic(46)));
+        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(dpStatic(140),dpStatic(46));
+        saveLp.leftMargin=dpStatic(8); footer.addView(save,saveLp);
+
+        final String[] categories={"ИГРА","ИЗОБРАЖЕНИЕ","ЗВУК","УПРАВЛЕНИЕ","СОХРАНЕНИЯ"};
+        final String[] descriptions={
+            "Основные параметры игрового сеанса",
+            "Масштаб, качество и производительность",
+            "Громкость и задержка звука",
+            "Сенсорное управление и раскладка",
+            "Пять ячеек состояния игры"
+        };
+        final int[] active={0};
+        final Button[] navButtons=new Button[categories.length];
+        Runnable[] renderPage={null};
+        for(int i=0;i<categories.length;i++){
+            final int index=i;
+            Button b=new Button(this); b.setText(categories[i]); b.setAllCaps(false);
+            b.setTextSize(12); b.setTextColor(pale);
+            android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
+            shape.setColor(0xff211d1b); shape.setCornerRadius(dpStatic(7));
+            shape.setStroke(dpStatic(1),0xff594334); b.setBackground(shape);
+            LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,dpStatic(44));
+            blp.bottomMargin=dpStatic(6); nav.addView(b,blp);
+            navButtons[i]=b;
+            b.setOnClickListener(v->{active[0]=index;renderPage[0].run();});
+        }
+
+        final int[] saveSlot={Math.max(0,Math.min(4,getSharedPreferences("gow_states",MODE_PRIVATE).getInt("slot",0)))};
+        renderPage[0]=()->{
+            page.removeAllViews();
+            pageTitle.setText(categories[active[0]]);
+            pageHint.setText(descriptions[active[0]]);
+            for(int i=0;i<navButtons.length;i++){
+                android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
+                shape.setColor(i==active[0]?0xff633026:0xff211d1b);
+                shape.setCornerRadius(dpStatic(7));
+                shape.setStroke(dpStatic(i==active[0]?2:1),i==active[0]?gold:0xff594334);
+                navButtons[i].setBackground(shape);
+                navButtons[i].setTextColor(i==active[0]?gold:pale);
+            }
+            if(active[0]==0){
+                addSection(page,"СЕАНС");
+                addToggle(page,toggles,"pauseHints","Подсказки управления",prefs.getBoolean("pauseHints",true));
+                addToggle(page,toggles,"showFps","Показывать FPS",prefs.getBoolean("showFps",false));
+                addToggle(page,toggles,"immersive","Скрывать системные панели",prefs.getBoolean("immersive",true));
+                TextView note=new TextView(this); note.setText("Изменения профиля применяются после нажатия «СОХРАНИТЬ».");
+                note.setTextColor(muted); note.setTextSize(11); note.setPadding(0,dpStatic(14),0,0); page.addView(note);
+            } else if(active[0]==1){
+                addSection(page,"МАСШТАБ ИЗОБРАЖЕНИЯ");
+                addToggle(page,toggles,"stretch","Растянуть на весь экран",prefs.getBoolean("stretch",false));
+                TextView stretchNote=new TextView(this);
+                stretchNote.setText("Заполняет всю область экрана игры. Пропорции изображения PSP могут измениться.");
+                stretchNote.setTextColor(muted); stretchNote.setTextSize(11); stretchNote.setPadding(0,0,0,dpStatic(8)); page.addView(stretchNote);
+                addSetting(page,values,"resolution","Внутреннее разрешение PSP",1,5,prefs.getInt("resolution",1),new String[]{"1×","2×","3×","4×","5×"});
+                addSetting(page,values,"anisotropy","Анизотропная фильтрация",0,4,prefs.getInt("anisotropy",0),new String[]{"Выкл.","2×","4×","8×","16×"});
+                addSetting(page,values,"textureFilter","Фильтрация текстур",0,3,prefs.getInt("textureFilter",1),new String[]{"Авто","Ближайшая","Линейная","Макс. качество"});
+                addSetting(page,values,"textureScale","Масштабирование текстур",0,5,prefs.getInt("textureScale",0),new String[]{"Выкл.","2×","3×","4×","5×","6×"});
+                addSetting(page,values,"textureType","Алгоритм масштабирования",0,3,prefs.getInt("textureType",0),new String[]{"xBRZ","Hybrid","Bicubic","Hybrid + Bicubic"});
+                addSetting(page,values,"msaa","Сглаживание MSAA",0,4,prefs.getInt("msaa",0),new String[]{"Выкл.","2×","4×","8×","16×"});
+                addSection(page,"ПРОИЗВОДИТЕЛЬНОСТЬ");
+                addSetting(page,values,"frameskip","Пропуск кадров",0,4,prefs.getInt("frameskip",0),new String[]{"Выкл.","1","2","3","4"});
+                addSetting(page,values,"backend","Графический API",0,1,prefs.getInt("backend",0),new String[]{"OpenGL","Vulkan"});
+                addSetting(page,values,"buffer","Буфер команд GPU",0,2,prefs.getInt("buffer",1),new String[]{"Без буфера","1 кадр","2 кадра"});
+                addToggle(page,toggles,"autoFrameskip","Автоматический пропуск кадров",prefs.getBoolean("autoFrameskip",false));
+                addToggle(page,toggles,"vsync","Вертикальная синхронизация",prefs.getBoolean("vsync",false));
+                addToggle(page,toggles,"mipmaps","Mipmapping текстур",prefs.getBoolean("mipmaps",true));
+                addToggle(page,toggles,"deposterize","Устранение цветовых полос",prefs.getBoolean("deposterize",false));
+                addToggle(page,toggles,"smart2d","Умная фильтрация 2D",prefs.getBoolean("smart2d",false));
+                addToggle(page,toggles,"highDepth","Высокоточная глубина",prefs.getBoolean("highDepth",true));
+                addToggle(page,toggles,"hardwareTransform","Аппаратная обработка геометрии",prefs.getBoolean("hardwareTransform",true));
+                addToggle(page,toggles,"softwareSkinning","Программная обработка скелета",prefs.getBoolean("softwareSkinning",true));
+                addToggle(page,toggles,"skipBufferEffects","Пропуск эффектов буфера",prefs.getBoolean("skipBufferEffects",false));
+                addToggle(page,toggles,"trueColor","Полная точность цвета",prefs.getBoolean("trueColor",true));
+            } else if(active[0]==2){
+                addSection(page,"ЗВУКОВОЙ ПРОФИЛЬ");
+                addSetting(page,values,"volume","Общая громкость",0,10,prefs.getInt("volume",8),new String[]{"0%","10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"});
+                addSetting(page,values,"latency","Задержка звука",0,4,prefs.getInt("latency",2),new String[]{"Минимальная","Низкая","Средняя","Высокая","Макс."});
+            } else if(active[0]==3){
+                addSection(page,"СЕНСОРНОЕ УПРАВЛЕНИЕ");
+                addToggle(page,toggles,"haptic","Виброотклик кнопок",prefs.getBoolean("haptic",true));
+                addToggle(page,toggles,"dynamicStick","Динамический аналоговый стик",prefs.getBoolean("dynamicStick",true));
+                TextView editorInfo=new TextView(this); editorInfo.setText("Положение и размер кнопок можно изменить в редакторе управления во время игры.");
+                editorInfo.setTextColor(muted); editorInfo.setTextSize(12); editorInfo.setPadding(0,dpStatic(10),0,dpStatic(10)); page.addView(editorInfo);
+                Button editor=new Button(this); editor.setText("ОТКРЫТЬ РЕДАКТОР КНОПОК"); page.addView(editor);
+                editor.setOnClickListener(v->{dialog.dismiss();NativeApp.resume();if(touchPad!=null){touchPad.editMode=true;touchPad.invalidate();}});
+            } else {
+                addSection(page,"СОСТОЯНИЯ ИГРЫ");
+                LinearLayout slotRow=new LinearLayout(this); slotRow.setGravity(Gravity.CENTER_VERTICAL);
+                Button prev=new Button(this); prev.setText("◀");
+                TextView slotLabel=new TextView(this); slotLabel.setTextColor(pale);slotLabel.setTextSize(15);
+                slotLabel.setGravity(Gravity.CENTER);slotLabel.setText("ЯЧЕЙКА "+(saveSlot[0]+1));
+                Button next=new Button(this); next.setText("▶");
+                slotRow.addView(prev,new LinearLayout.LayoutParams(dpStatic(62),dpStatic(46)));
+                slotRow.addView(slotLabel,new LinearLayout.LayoutParams(0,dpStatic(46),1));
+                slotRow.addView(next,new LinearLayout.LayoutParams(dpStatic(62),dpStatic(46)));
+                page.addView(slotRow);
+                Runnable refresh=()->{slotLabel.setText("ЯЧЕЙКА "+(saveSlot[0]+1));getSharedPreferences("gow_states",MODE_PRIVATE).edit().putInt("slot",saveSlot[0]).apply();};
+                prev.setOnClickListener(v->{saveSlot[0]=(saveSlot[0]+4)%5;sendPpssppHotkey(KeyEvent.KEYCODE_F1);refresh.run();});
+                next.setOnClickListener(v->{saveSlot[0]=(saveSlot[0]+1)%5;sendPpssppHotkey(KeyEvent.KEYCODE_F3);refresh.run();});
+                Button saveSlotButton=new Button(this);saveSlotButton.setText("СОХРАНИТЬ В ЯЧЕЙКУ");page.addView(saveSlotButton);
+                saveSlotButton.setOnClickListener(v->{sendPpssppHotkey(KeyEvent.KEYCODE_F2);Toast.makeText(this,"Сохранение в ячейку "+(saveSlot[0]+1)+" запрошено",Toast.LENGTH_SHORT).show();});
+                Button loadSlotButton=new Button(this);loadSlotButton.setText("ЗАГРУЗИТЬ ЯЧЕЙКУ");page.addView(loadSlotButton);
+                loadSlotButton.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("ЗАГРУЗИТЬ СОХРАНЕНИЕ")
+                    .setMessage("Текущий прогресс будет заменён состоянием из ячейки "+(saveSlot[0]+1)+".")
+                    .setNegativeButton("ОТМЕНА",null).setPositiveButton("ЗАГРУЗИТЬ",(d,w)->sendPpssppHotkey(KeyEvent.KEYCODE_F4)).show());
+            }
+        };
+        renderPage[0].run();
+
+        resume.setOnClickListener(v->{dialog.dismiss();NativeApp.resume();});
+        save.setOnClickListener(v->{
+            android.content.SharedPreferences.Editor edit=prefs.edit();
+            for(java.util.Map.Entry<String,Integer> e:values.entrySet())edit.putInt(e.getKey(),e.getValue());
+            for(java.util.Map.Entry<String,Boolean> e:toggles.entrySet())edit.putBoolean(e.getKey(),e.getValue());
+            edit.apply();writeCustomSettings();
+            Toast.makeText(this,"Параметры God of War сохранены",Toast.LENGTH_SHORT).show();
+            dialog.dismiss();NativeApp.resume();
+        });
+        dialog.setContentView(root);
+        dialog.setCancelable(true);
+        dialog.setOnCancelListener(d->NativeApp.resume());
+        dialog.show();
+        android.view.Window window=dialog.getWindow();
+        if(window!=null){
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(-1,-1);
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            android.view.WindowManager.LayoutParams lp=window.getAttributes();
+            lp.dimAmount=.88f;window.setAttributes(lp);
+            window.getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|
+                View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
     }
 
     private void sendPpssppHotkey(int keyCode) {
@@ -534,6 +636,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 try(FileInputStream in=new FileInputStream(file)){int n=in.read(data);if(n>0)old=new String(data,0,n,java.nio.charset.StandardCharsets.UTF_8);}}
             String s=old;
             s=putIni(s,"Graphics","InternalResolution",String.valueOf(p.getInt("resolution",1)));
+            s=putIni(s,"Graphics","DisplayStretch",p.getBoolean("stretch",false)?"True":"False");
+            s=putIni(s,"Graphics","StretchToDisplay",p.getBoolean("stretch",false)?"True":"False");
             s=putIni(s,"Graphics","AnisotropyLevel",String.valueOf(p.getInt("anisotropy",0)));
             s=putIni(s,"Graphics","TextureFiltering",String.valueOf(p.getInt("textureFilter",1)));
             s=putIni(s,"Graphics","TexScalingLevel",String.valueOf(p.getInt("textureScale",0)));
