@@ -79,6 +79,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             {.08f,.18f},{.92f,.18f},{.87f,.58f},{.94f,.68f},{.81f,.69f},{.88f,.80f},{.57f,.91f},{.43f,.91f}
         };
         private final float[][] centers = new float[13][2];
+        private final float[] sizes = new float[13];
         private boolean editMode = false;
         private int selected = -1;
         private float dragDx, dragDy;
@@ -101,7 +102,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             super(GameActivity.this);
             setBackgroundColor(Color.TRANSPARENT);
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; }
+            for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
             android.content.SharedPreferences prefs = getSharedPreferences("psp_layout", MODE_PRIVATE);
             String saved = prefs.getString("positions", null);
             if (saved != null) try {
@@ -110,6 +111,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     JSONObject item = array.getJSONObject(i);
                     centers[i][0]=(float)item.optDouble("x",centers[i][0]);
                     centers[i][1]=(float)item.optDouble("y",centers[i][1]);
+                    sizes[i]=Math.max(.65f,Math.min(1.55f,(float)item.optDouble("size",1f)));
                 }
             } catch (Exception ignored) {}
         }
@@ -129,6 +131,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     JSONObject item = new JSONObject();
                     item.put("x", centers[i][0]);
                     item.put("y", centers[i][1]);
+                    item.put("size", sizes[i]);
                     array.put(item);
                 }
                 getSharedPreferences("psp_layout", MODE_PRIVATE).edit()
@@ -139,7 +142,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         }
 
         private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
-        private float radius(int i) { return dp(i == 0 ? 43 : (i >= 1 && i <= 4 ? 23 : (i >= 5 && i <= 10 ? 27 : 22))); }
+        private float radius(int i) { return dp(i == 0 ? 43 : (i >= 1 && i <= 4 ? 23 : (i >= 5 && i <= 10 ? 27 : 22))) * sizes[i]; }
 
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
@@ -193,8 +196,20 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(34),menuY()-dp(17),stopX()+dp(34),menuY()+dp(17),dp(12),dp(12),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10)); c.drawText("СТОП",stopX(),menuY()+dp(4),p);
             if(editMode) {
-                p.setColor(Color.WHITE); p.setTextSize(dp(12));
-                c.drawText("Перетаскивай кнопки • позиции сохраняются",getWidth()/2f,getHeight()-dp(18),p);
+                float by=getHeight()-dp(42), bh=dp(30);
+                String[] tools={grid?"СЕТКА ВКЛ":"СЕТКА ВЫКЛ","− РАЗМЕР","+ РАЗМЕР","СБРОС"};
+                float[] cx={getWidth()*.17f,getWidth()*.40f,getWidth()*.60f,getWidth()*.83f};
+                for(int j=0;j<tools.length;j++) {
+                    p.setStyle(Paint.Style.FILL); p.setColor(j==3?0xff71302c:0xff243747);
+                    c.drawRoundRect(cx[j]-dp(48),by-bh/2,cx[j]+dp(48),by+bh/2,dp(9),dp(9),p);
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1)); p.setColor(0xffb68b65);
+                    c.drawRoundRect(cx[j]-dp(48),by-bh/2,cx[j]+dp(48),by+bh/2,dp(9),dp(9),p);
+                    p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextSize(dp(10));
+                    c.drawText(tools[j],cx[j],by+dp(4),p);
+                }
+                p.setColor(Color.WHITE); p.setTextSize(dp(11));
+                String selectedName=selected>=0?labels[selected]+"  •  "+Math.round(sizes[selected]*100)+"%":"Выбери кнопку и перетащи";
+                c.drawText(selectedName,getWidth()/2f,by-dp(25),p);
             }
         }
 
@@ -299,14 +314,24 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             int action=e.getActionMasked(), index=e.getActionIndex(), pid=e.getPointerId(index);
             if (editMode) {
                 if (action==MotionEvent.ACTION_DOWN) {
-                    if (inMenu(e.getX(),e.getY())) { editMode=false; selected=-1; invalidate(); return true; }
-                    selected=hit(e.getX(),e.getY());
+                    float tx=e.getX(), ty=e.getY(), toolbarY=getHeight()-dp(42);
+                    if (inMenu(tx,ty)) { saveLayout(); editMode=false; selected=-1; invalidate(); return true; }
+                    if (Math.abs(ty-toolbarY)<dp(24)) {
+                        if(tx<getWidth()*.29f) grid=!grid;
+                        else if(tx<getWidth()*.50f && selected>=0) sizes[selected]=Math.max(.65f,sizes[selected]-.10f);
+                        else if(tx<getWidth()*.72f && selected>=0) sizes[selected]=Math.min(1.55f,sizes[selected]+.10f);
+                        else if(tx>=getWidth()*.72f) { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;} selected=-1; }
+                        saveLayout(); invalidate(); return true;
+                    }
+                    selected=hit(tx,ty);
                     if(selected>=0) { dragDx=centers[selected][0]*getWidth()-e.getX(); dragDy=centers[selected][1]*getHeight()-e.getY(); }
                     invalidate(); return true;
                 }
                 if(action==MotionEvent.ACTION_MOVE && selected>=0) {
-                    float nx=Math.max(.03f,Math.min(.97f,(e.getX()+dragDx)/getWidth()));
-                    float ny=Math.max(.06f,Math.min(.94f,(e.getY()+dragDy)/getHeight()));
+                    float marginX=(radius(selected)+dp(4))/Math.max(1,getWidth());
+                    float marginY=(radius(selected)+dp(8))/Math.max(1,getHeight());
+                    float nx=Math.max(marginX,Math.min(1f-marginX,(e.getX()+dragDx)/getWidth()));
+                    float ny=Math.max(marginY,Math.min(1f-marginY,(e.getY()+dragDy)/getHeight()));
                     if(grid) {
                         float sx=dp(16)/getWidth(), sy=dp(16)/getHeight();
                         nx=Math.max(.03f,Math.min(.97f,Math.round(nx/sx)*sx));
@@ -315,7 +340,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     boolean overlap=false;
                     for(int i=0;i<centers.length;i++) if(i!=selected) {
                         float dx=(nx-centers[i][0])*getWidth(), dy=(ny-centers[i][1])*getHeight();
-                        float min=radius(selected)+radius(i)+dp(5);
+                        float min=radius(selected)+radius(i)+dp(7);
                         if(dx*dx+dy*dy<min*min){overlap=true;break;}
                     }
                     if(!overlap) { centers[selected][0]=nx; centers[selected][1]=ny; }
