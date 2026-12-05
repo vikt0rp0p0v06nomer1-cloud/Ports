@@ -358,6 +358,51 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         TextView hint = new TextView(this); hint.setText("РАСШИРЕННЫЕ НАСТРОЙКИ ГРАФИКИ");
         hint.setTextColor(0xffeeeeee); hint.setTextSize(12); hint.setPadding(0,8,0,12); content.addView(hint);
 
+        addSection(content,"СОХРАНЕНИЕ ПРОГРЕССА");
+        final int[] saveSlot = {Math.max(0, Math.min(4, getSharedPreferences("gow_states", MODE_PRIVATE).getInt("slot", 0)))};
+        LinearLayout slotRow = new LinearLayout(this);
+        slotRow.setGravity(Gravity.CENTER_VERTICAL);
+        Button prevSlot = new Button(this); prevSlot.setText("−");
+        TextView slotLabel = new TextView(this); slotLabel.setTextColor(Color.WHITE); slotLabel.setTextSize(15);
+        slotLabel.setGravity(Gravity.CENTER); slotLabel.setText("СЛОТ " + (saveSlot[0] + 1));
+        Button nextSlot = new Button(this); nextSlot.setText("+");
+        slotRow.addView(prevSlot, new LinearLayout.LayoutParams(dpStatic(64), dpStatic(48)));
+        slotRow.addView(slotLabel, new LinearLayout.LayoutParams(0, dpStatic(48), 1));
+        slotRow.addView(nextSlot, new LinearLayout.LayoutParams(dpStatic(64), dpStatic(48)));
+        content.addView(slotRow);
+        LinearLayout stateActions = new LinearLayout(this);
+        stateActions.setGravity(Gravity.CENTER);
+        Button saveState = new Button(this); saveState.setText("СОХРАНИТЬ");
+        Button loadState = new Button(this); loadState.setText("ЗАГРУЗИТЬ");
+        stateActions.addView(saveState, new LinearLayout.LayoutParams(0, dpStatic(50), 1));
+        stateActions.addView(loadState, new LinearLayout.LayoutParams(0, dpStatic(50), 1));
+        content.addView(stateActions);
+        Runnable refreshSlot = () -> {
+            slotLabel.setText("СЛОТ " + (saveSlot[0] + 1));
+            getSharedPreferences("gow_states", MODE_PRIVATE).edit().putInt("slot", saveSlot[0]).apply();
+        };
+        View.OnClickListener changeSlot = v -> {
+            int old = saveSlot[0];
+            saveSlot[0] = (saveSlot[0] + (v == prevSlot ? 4 : 1)) % 5;
+            int steps = (saveSlot[0] - old + 5) % 5;
+            for (int i = 0; i < steps; i++) sendPpssppHotkey(KeyEvent.KEYCODE_F3);
+            refreshSlot.run();
+        };
+        prevSlot.setOnClickListener(changeSlot);
+        nextSlot.setOnClickListener(changeSlot);
+        saveState.setOnClickListener(v -> {
+            sendPpssppHotkey(KeyEvent.KEYCODE_F2);
+            Toast.makeText(this, "Сохранение в слот " + (saveSlot[0] + 1) + " запрошено", Toast.LENGTH_SHORT).show();
+        });
+        loadState.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle("ЗАГРУЗИТЬ СОХРАНЕНИЕ")
+            .setMessage("Загрузить состояние из слота " + (saveSlot[0] + 1) + "? Текущий прогресс будет заменён.")
+            .setNegativeButton("ОТМЕНА", null)
+            .setPositiveButton("ЗАГРУЗИТЬ", (dlg, which) -> {
+                sendPpssppHotkey(KeyEvent.KEYCODE_F4);
+                Toast.makeText(this, "Загрузка из слота " + (saveSlot[0] + 1) + " запрошена", Toast.LENGTH_SHORT).show();
+            }).show());
+
         addSection(content,"КАЧЕСТВО ИЗОБРАЖЕНИЯ");
         addSetting(content,values,"resolution","Внутреннее разрешение PSP",1,5,prefs.getInt("resolution",1),new String[]{"1×","2×","3×","4×","5×"});
         addSetting(content,values,"anisotropy","Анизотропная фильтрация",0,4,prefs.getInt("anisotropy",0),new String[]{"Выкл.","2×","4×","8×","16×"});
@@ -399,6 +444,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     .setPositiveButton("ПОНЯТНО",(a,b)->NativeApp.resume()).show();
             }).create();
         dialog.setOnCancelListener(d->NativeApp.resume()); dialog.show();
+    }
+
+    private void sendPpssppHotkey(int keyCode) {
+        NativeApp.keyDown(NativeApp.DEVICE_ID_KEYBOARD, keyCode, false);
+        NativeApp.keyUp(NativeApp.DEVICE_ID_KEYBOARD, keyCode);
     }
 
     private void addSection(LinearLayout panel,String name) {
