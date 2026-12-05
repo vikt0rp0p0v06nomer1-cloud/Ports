@@ -44,6 +44,7 @@ class MainActivity : Activity() {
         val edit = Button(this).apply { text = "РЕДАКТОР PSP-КНОПОК"; setOnClickListener {
             editing = !editing
             controls.editMode = editing
+            controls.visibility = if (editing) View.VISIBLE else View.GONE
             text = if (editing) "ГОТОВО — СОХРАНИТЬ РАСКЛАДКУ" else "РЕДАКТОР PSP-КНОПОК"
             controls.invalidate()
         } }
