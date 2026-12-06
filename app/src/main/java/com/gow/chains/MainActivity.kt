@@ -43,7 +43,6 @@ class MainActivity : Activity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val surface = android.view.SurfaceView(this)
-        root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         val handler = Handler(Looper.getMainLooper())
         var continued = false
         var surfaceReady = false
@@ -111,9 +110,10 @@ class MainActivity : Activity() {
                 false
             }
             media.setDataSource(file.absolutePath)
-            media.setDisplay(surface.holder)
             media.isLooping = false
             media.setVolume(1f, 1f)
+            // Register the callback BEFORE attaching the SurfaceView. Otherwise Android can
+            // create the surface before the listener is registered and playback waits forever.
             surface.holder.addCallback(object : android.view.SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: android.view.SurfaceHolder) {
                     surfaceReady = true
@@ -129,6 +129,7 @@ class MainActivity : Activity() {
                     surfaceReady = false
                 }
             })
+            root.addView(surface, FrameLayout.LayoutParams(-1, -1))
             media.prepareAsync()
         } catch (e: Exception) {
             android.util.Log.e("GameIntro", "Unable to initialize bundled intro", e)
