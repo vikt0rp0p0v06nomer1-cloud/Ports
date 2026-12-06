@@ -34,7 +34,7 @@ android {
         create("gowDuo") {
             dimension = "game"
             applicationId = "com.gow.mobilecollection"
-            manifestPlaceholders["appLabel"] = "God of War Mobile"
+            manifestPlaceholders["appLabel"] = "God of War Collection"
             buildConfigField("boolean", "IS_COD", "false")
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "true")
