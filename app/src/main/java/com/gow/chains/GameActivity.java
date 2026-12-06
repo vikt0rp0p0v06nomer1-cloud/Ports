@@ -40,7 +40,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private void preparePpssppConfig() {
         // v5 throughput profile: adaptive frame pacing and a deeper GPU queue
         // help mid-range devices sustain speed under demanding scenes.
-        android.content.SharedPreferences prefs=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
+        android.content.SharedPreferences prefs=getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video",MODE_PRIVATE);
         // One-time migration: fill the complete landscape viewport by default.
         // Users can still disable stretching later from the in-game settings.
         if(!prefs.getBoolean("fullscreen_fill_v1",false)) {
@@ -224,7 +224,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             // The activity window is already hardware accelerated; avoid a full-screen offscreen layer.
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
             android.content.SharedPreferences prefs = getSharedPreferences("psp_layout", MODE_PRIVATE);
-            controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences("gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
+            controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
             setAlpha(controlsOpacity);
             String saved = prefs.getString("positions", null);
             if (saved != null) try {
@@ -726,7 +726,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
     private void showStopSettings() {
         NativeApp.pause();
-        final android.content.SharedPreferences prefs = getSharedPreferences("gow_audio_video", MODE_PRIVATE);
+        final android.content.SharedPreferences prefs = getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video", MODE_PRIVATE);
         final java.util.Map<String,Integer> values = new java.util.HashMap<>();
         final java.util.Map<String,Boolean> toggles = new java.util.HashMap<>();
         final android.app.Dialog dialog = new android.app.Dialog(this);
@@ -985,7 +985,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     }
 
     private void writeCustomSettings() {
-        android.content.SharedPreferences p=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
+        android.content.SharedPreferences p=getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video",MODE_PRIVATE);
         try {
             File base=getExternalFilesDir(null);
             if(base==null) base=getFilesDir();
