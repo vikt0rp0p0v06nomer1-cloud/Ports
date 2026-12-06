@@ -160,7 +160,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     @Override public void onPause() { if (touchPad != null) touchPad.releaseAll(); super.onPause(); }
 
     @Override public void onCreate(android.os.Bundle state) {
-        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         preparePpssppConfig();
         super.onCreate(state);
         inputManager = (InputManager)getSystemService(Context.INPUT_SERVICE);
