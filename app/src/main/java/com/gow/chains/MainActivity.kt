@@ -30,7 +30,8 @@ class MainActivity : Activity() {
             .getString("uri", null)?.let { Uri.parse(it) }
 
         // The bundled intro is shared by both launcher editions.
-        val introEnabled = getSharedPreferences("gow_audio_video", MODE_PRIVATE)
+        val introPrefs = if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) "gow_audio_video_" + collectionGame else "gow_audio_video"
+        val introEnabled = getSharedPreferences(introPrefs, MODE_PRIVATE)
             .getBoolean("introEnabled", !org.ppsspp.ppsspp.BuildConfig.IS_COD)
         if (!introEnabled) {
             if (selectedGame != null) launchGame() else openFolderPicker()
@@ -182,7 +183,7 @@ class MainActivity : Activity() {
         // Prefer this build's game when a selected folder contains multiple PSP images.
         fun titleRank(file: DocumentFile): Int {
             val name = file.name?.lowercase() ?: return 10
-            return if (org.ppsspp.ppsspp.BuildConfig.IS_GHOST) {
+            return if ((org.ppsspp.ppsspp.BuildConfig.IS_DUO && collectionGame == "ghost") || org.ppsspp.ppsspp.BuildConfig.IS_GHOST) {
                 when {
                     "ghost of sparta" in name || "ghostofsparta" in name || "ghost_sparta" in name -> 0
                     else -> 10
