@@ -993,6 +993,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             s=putIni(s,"Graphics","SkipBufferEffects",p.getBoolean("skipBufferEffects",false)?"True":"False");
             s=putIni(s,"Graphics","TrueColor",p.getBoolean("trueColor",true)?"True":"False");
             s=putIni(s,"Sound","GlobalVolume",String.valueOf(p.getInt("volume",8)));
+            s=putIni(s,"General","GameBootAnimation","False");
             s=putIni(s,"Sound","AudioLatency",String.valueOf(p.getInt("latency",2)));
             // Keep only PPSSPP's native hold-to-unthrottle target enabled. The
             // rest of its touch overlay stays hidden; our custom pad remains visible.
