@@ -221,6 +221,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
             android.content.SharedPreferences prefs = getSharedPreferences("psp_layout", MODE_PRIVATE);
             controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences("gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
+            setAlpha(controlsOpacity);
             String saved = prefs.getString("positions", null);
             if (saved != null) try {
                 JSONArray array = new JSONArray(saved);
@@ -281,7 +282,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
-            int opacityLayer=c.saveLayerAlpha(0,0,getWidth(),getHeight(),Math.round(255f*controlsOpacity));
             if (editMode) {
                 p.setColor(Color.argb(90,0,0,0)); p.setStyle(Paint.Style.FILL);
                 c.drawRect(0,0,getWidth(),getHeight(),p);
@@ -366,7 +366,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 String selectedName=selected==13?("ВЫБРАНО: ЗОНА КАМЕРЫ  •  "+Math.round(swipeScale*100)+"%  •  ПЕРЕТАЩИ ЕЁ"):(selected>=0?("ВЫБРАНО: "+editorNames[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ ИЛИ ЗОНУ СВАЙПА");
                 c.drawText(selectedName,getWidth()/2f,dp(61),p);
             }
-            c.restoreToCount(opacityLayer);
         }
 
         // Restrained, game-style monochrome action pictograms with a single red accent.
@@ -678,7 +677,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar seek,int progress,boolean fromUser) {
                 int value=progress+20; label.setText("Непрозрачность: "+value+"%");
-                if(fromUser && touchPad!=null) { touchPad.controlsOpacity=value/100f; touchPad.invalidate(); }
+                if(fromUser && touchPad!=null) { touchPad.controlsOpacity=value/100f; touchPad.setAlpha(touchPad.controlsOpacity); touchPad.invalidate(); }
             }
             public void onStartTrackingTouch(SeekBar seek) {}
             public void onStopTrackingTouch(SeekBar seek) {
