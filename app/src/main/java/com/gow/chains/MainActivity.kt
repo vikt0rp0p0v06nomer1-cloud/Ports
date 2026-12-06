@@ -147,11 +147,20 @@ class MainActivity : Activity() {
         }
         root.addView(header, android.widget.LinearLayout.LayoutParams(-1, dp(54)))
         val subtitle = android.widget.TextView(this).apply {
-            text = "PSP COLLECTION"
+            text = "THE GOD OF WAR COLLECTION"
             setTextColor(0xffc9b7a2.toInt()); textSize = 10f
             gravity = android.view.Gravity.CENTER; letterSpacing = .28f
         }
         root.addView(subtitle, android.widget.LinearLayout.LayoutParams(-1, dp(20)))
+        val goldRule = android.view.View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0x00d7a45b, 0xffd7a45b.toInt(), 0xfff4d39b.toInt(), 0xffd7a45b.toInt(), 0x00d7a45b)
+            )
+        }
+        val ruleLp = android.widget.LinearLayout.LayoutParams(-1, dp(2))
+        ruleLp.topMargin = dp(5)
+        root.addView(goldRule, ruleLp)
 
         val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
         val rowLp = android.widget.LinearLayout.LayoutParams(-1, 0, 1f)
@@ -160,8 +169,8 @@ class MainActivity : Activity() {
 
         fun panelBackground(colors: IntArray): android.graphics.drawable.GradientDrawable =
             android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors).apply {
-                cornerRadius = dp(9).toFloat()
-                setStroke(dp(1), 0xff9a7049.toInt())
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xffc0925e.toInt())
             }
         fun actionButton(label: String, primary: Boolean): android.widget.Button =
             android.widget.Button(this).apply {
@@ -192,7 +201,7 @@ class MainActivity : Activity() {
             row.addView(col, lp)
             val crest = android.widget.TextView(this).apply {
                 text = "GOD OF WAR"
-                setTextColor(accent); textSize = 20f
+                setTextColor(accent); textSize = 19f
                 typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
                 gravity = android.view.Gravity.CENTER
                 setShadowLayer(dp(4).toFloat(), 0f, dp(2).toFloat(), android.graphics.Color.BLACK)
