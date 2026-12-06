@@ -20,6 +20,7 @@ android {
             manifestPlaceholders["appLabel"] = "God of War: Chains of Olympus"
             buildConfigField("boolean", "IS_COD", "false")
             buildConfigField("boolean", "IS_GHOST", "false")
+            buildConfigField("boolean", "IS_DUO", "false")
         }
         create("cod") {
             dimension = "game"
@@ -28,12 +29,22 @@ android {
             buildConfigField("boolean", "IS_COD", "true")
             buildConfigField("boolean", "IS_GHOST", "false")
         }
+
+        create("gowDuo") {
+            dimension = "game"
+            applicationId = "com.gow.mobilecollection"
+            manifestPlaceholders["appLabel"] = "God of War Mobile"
+            buildConfigField("boolean", "IS_COD", "false")
+            buildConfigField("boolean", "IS_GHOST", "false")
+            buildConfigField("boolean", "IS_DUO", "true")
+        }
         create("gowGhost") {
             dimension = "game"
             applicationId = "com.gow.ghostofsparta"
             manifestPlaceholders["appLabel"] = "God of War: Ghost of Sparta"
             buildConfigField("boolean", "IS_COD", "false")
             buildConfigField("boolean", "IS_GHOST", "true")
+            buildConfigField("boolean", "IS_DUO", "false")
         }
     }
     buildTypes { release { isMinifyEnabled = false } }
