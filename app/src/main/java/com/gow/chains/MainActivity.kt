@@ -38,8 +38,8 @@ class MainActivity : Activity() {
         }
     }
 
-    // Reliable full-screen PSP intro playback. VideoView owns the playback surface;
-    // MediaPlayer scaling mode fills the landscape display without letterboxing.
+    // Render the intro directly to a real SurfaceView surface.
+    // VideoView's internal surface was producing audio with a black picture on some devices.
     private fun playIntroThenContinue() {
         val introFile = java.io.File(cacheDir, "psp_intro.mp4")
         try {
@@ -55,11 +55,11 @@ class MainActivity : Activity() {
             return
         }
 
-        val video = VideoView(this)
-        video.setBackgroundColor(android.graphics.Color.BLACK)
+        val surfaceView = android.view.SurfaceView(this)
+        surfaceView.setBackgroundColor(android.graphics.Color.BLACK)
         val root = FrameLayout(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
-            addView(video, FrameLayout.LayoutParams(
+            addView(surfaceView, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ))
@@ -68,42 +68,60 @@ class MainActivity : Activity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         var continued = false
+        var player: MediaPlayer? = null
+        var prepared = false
         val handler = Handler(Looper.getMainLooper())
         fun finishIntro() {
             if (continued || isFinishing || isDestroyed) return
             continued = true
             handler.removeCallbacksAndMessages(null)
-            try { video.stopPlayback() } catch (_: Exception) {}
+            try { player?.setOnCompletionListener(null); player?.setOnErrorListener(null); player?.release() } catch (_: Exception) {}
+            player = null
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             continueAfterIntro()
         }
 
-        // If decoding fails or the surface never becomes ready, proceed to the launcher.
-        handler.postDelayed({ finishIntro() }, 12000L)
-        video.setOnPreparedListener { mediaPlayer ->
-            if (continued || isFinishing || isDestroyed) return@setOnPreparedListener
-            try {
-                // Keep the platform's default decoder scaling mode. Some
-                // hardware decoders output audio but a black frame when forced
-                // into SCALE_TO_FIT_WITH_CROPPING.
-                mediaPlayer.setVolume(1.0f, 1.0f)
-                mediaPlayer.isLooping = false
-                video.start()
-            } catch (_: Exception) {
-                finishIntro()
+        // Allow slower Android hardware decoders enough time to initialize.
+        handler.postDelayed({ finishIntro() }, 30000L)
+        surfaceView.holder.addCallback(object : android.view.SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                if (continued || prepared || isFinishing || isDestroyed) return
+                try {
+                    val mp = MediaPlayer()
+                    player = mp
+                    mp.setOnErrorListener { _, _, _ ->
+                        finishIntro()
+                        true
+                    }
+                    mp.setOnCompletionListener { finishIntro() }
+                    mp.setOnPreparedListener { media ->
+                        if (continued || isFinishing || isDestroyed) return@setOnPreparedListener
+                        try {
+                            media.setVolume(1.0f, 1.0f)
+                            media.isLooping = false
+                            prepared = true
+                            media.start()
+                        } catch (_: Exception) {
+                            finishIntro()
+                        }
+                    }
+                    mp.setDataSource(introFile.absolutePath)
+                    mp.setDisplay(holder)
+                    mp.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC)
+                    mp.prepareAsync()
+                } catch (_: Exception) {
+                    finishIntro()
+                }
             }
-        }
-        video.setOnCompletionListener { finishIntro() }
-        video.setOnErrorListener { _, _, _ ->
-            finishIntro()
-            true
-        }
-        try {
-            video.setVideoPath(introFile.absolutePath)
-            video.requestFocus()
-        } catch (_: Exception) {
-            finishIntro()
-        }
+
+            override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {}
+
+            override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+                if (!continued) {
+                    try { player?.pause() } catch (_: Exception) {}
+                }
+            }
+        })
     }
 
     private fun continueAfterIntro() {
