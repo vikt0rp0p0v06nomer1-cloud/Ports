@@ -87,7 +87,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         super.onResume();
         forceImmersiveLandscapeUi();
-        applyPreferredDisplayMode();
         refreshGamepadState();
     }
 
@@ -103,36 +102,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
-    // Apply the saved Android display mode whenever PPSSPP's activity is created/resumed.
-    // The native PPSSPP surface/EGL viewport then receives the selected physical mode;
-    // InternalResolution remains the separate PPSSPP render-scale setting.
-    private void applyPreferredDisplayMode() {
-        if (android.os.Build.VERSION.SDK_INT < 23) return;
-        try {
-            android.view.Display display=getWindowManager().getDefaultDisplay();
-            java.util.Map<String,android.view.Display.Mode> unique=new java.util.LinkedHashMap<>();
-            for(android.view.Display.Mode mode:display.getSupportedModes()) {
-                String key=mode.getPhysicalWidth()+"x"+mode.getPhysicalHeight();
-                android.view.Display.Mode old=unique.get(key);
-                if(old==null || mode.getRefreshRate()>old.getRefreshRate()) unique.put(key,mode);
-            }
-            java.util.List<android.view.Display.Mode> modes=new java.util.ArrayList<>(unique.values());
-            java.util.Collections.sort(modes,(a,b)->Integer.compare(
-                a.getPhysicalWidth()*a.getPhysicalHeight(),b.getPhysicalWidth()*b.getPhysicalHeight()));
-            if(modes.isEmpty()) return;
-            int index=getSharedPreferences("gow_audio_video",MODE_PRIVATE).getInt("hardwareResolution",0);
-            index=Math.max(0,Math.min(modes.size()-1,index));
-            android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();
-            int selectedModeId=modes.get(index).getModeId();
-            if(lp.preferredDisplayModeId!=selectedModeId) {
-                lp.preferredDisplayModeId=selectedModeId;
-                getWindow().setAttributes(lp);
-                getWindow().getDecorView().requestLayout();
-            }
-        } catch(Exception e) {
-            android.util.Log.e("DisplayMode","Unable to apply saved display mode",e);
-        }
-    }
     // Block PPSSPP's native pause/stop shortcuts from controllers and Android Back.
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
@@ -667,21 +636,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         final android.content.SharedPreferences prefs = getSharedPreferences("gow_audio_video", MODE_PRIVATE);
         final java.util.Map<String,Integer> values = new java.util.HashMap<>();
         final java.util.Map<String,Boolean> toggles = new java.util.HashMap<>();
-        final java.util.List<android.view.Display.Mode> hardwareModes = new java.util.ArrayList<>();
-        final int[] defaultHardwareIndex = new int[]{0};
-        if (android.os.Build.VERSION.SDK_INT >= 23) {
-            android.view.Display display = getWindowManager().getDefaultDisplay();
-            java.util.Map<String,android.view.Display.Mode> uniqueModes = new java.util.LinkedHashMap<>();
-            for (android.view.Display.Mode mode : display.getSupportedModes()) {
-                String key = mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight();
-                android.view.Display.Mode old = uniqueModes.get(key);
-                if (old == null || mode.getRefreshRate() > old.getRefreshRate()) uniqueModes.put(key, mode);
-            }
-            hardwareModes.addAll(uniqueModes.values());
-            java.util.Collections.sort(hardwareModes, (a,b) -> Integer.compare(a.getPhysicalWidth()*a.getPhysicalHeight(), b.getPhysicalWidth()*b.getPhysicalHeight()));
-            int currentModeId = display.getMode().getModeId();
-            for (int i=0;i<hardwareModes.size();i++) if (hardwareModes.get(i).getModeId()==currentModeId) defaultHardwareIndex[0]=i;
-        }
         final android.app.Dialog dialog = new android.app.Dialog(this);
         final int gold = 0xffffc477, pale = 0xffeee2cc, muted = 0xff9d9282, red = 0xffa83232;
         final android.graphics.drawable.GradientDrawable panelBg = new android.graphics.drawable.GradientDrawable(
@@ -810,19 +764,12 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 TextView stretchNote=new TextView(this);
                 stretchNote.setText("Заполняет всю область экрана игры. Пропорции изображения PSP могут измениться.");
                 stretchNote.setTextColor(muted); stretchNote.setTextSize(11); stretchNote.setPadding(0,0,0,dpStatic(8)); page.addView(stretchNote);
-                String[] hardwareLabels = new String[hardwareModes.isEmpty()?1:hardwareModes.size()];
-                if (hardwareModes.isEmpty()) hardwareLabels[0] = "Системное";
-                else for (int i=0;i<hardwareModes.size();i++) {
-                    android.view.Display.Mode mode=hardwareModes.get(i);
-                    hardwareLabels[i]=mode.getPhysicalWidth()+"×"+mode.getPhysicalHeight()+" • "+Math.round(mode.getRefreshRate())+" Гц";
-                }
-                final int fallbackHardwareIndex=defaultHardwareIndex[0];
-                int savedHardwareIndex=prefs.getInt("hardwareResolution",fallbackHardwareIndex);
-                savedHardwareIndex=Math.max(0,Math.min(hardwareLabels.length-1,savedHardwareIndex));
-                addSetting(page,values,"hardwareResolution","Аппаратный режим экрана",0,hardwareLabels.length-1,savedHardwareIndex,hardwareLabels);
-                TextView hardwareNote=new TextView(this);
-                hardwareNote.setText("Выбирает один из режимов дисплея, поддерживаемых Android устройством. Доступные варианты зависят от телефона.");
-                hardwareNote.setTextColor(muted); hardwareNote.setTextSize(11); hardwareNote.setPadding(0,0,0,dpStatic(8)); page.addView(hardwareNote);
+                 String[] hardwareLabels = new String[]{"Как разрешение экрана","По рендеру","x1 PSP","x2 PSP","x3 PSP"};
+                 int savedHardwareIndex=Math.max(0,Math.min(hardwareLabels.length-1,prefs.getInt("hardwareResolution",0)));
+                 addSetting(page,values,"hardwareResolution","Аппаратное разрешение (HW scaler)",0,hardwareLabels.length-1,savedHardwareIndex,hardwareLabels);
+                 TextView hardwareNote=new TextView(this);
+                 hardwareNote.setText("Аппаратный масштаб PPSSPP: нативное разрешение экрана, как у рендера или фиксированный масштаб PSP.");
+                 hardwareNote.setTextColor(muted); hardwareNote.setTextSize(11); hardwareNote.setPadding(0,0,0,dpStatic(8)); page.addView(hardwareNote);
                 addSetting(page,values,"resolution","Разрешение рендера PSP",1,5,prefs.getInt("resolution",1),new String[]{"1×","2×","3×","4×","5×"});
                 addSetting(page,values,"anisotropy","Анизотропная фильтрация",0,4,prefs.getInt("anisotropy",0),new String[]{"Выкл.","2×","4×","8×","16×"});
                 addSetting(page,values,"textureFilter","Фильтрация текстур",0,3,prefs.getInt("textureFilter",1),new String[]{"Авто","Ближайшая","Линейная","Макс. качество"});
@@ -891,7 +838,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 edit.putInt("textureType",mode==2?1:0);
             }
             edit.commit();
-            if(values.containsKey("hardwareResolution")) applyPreferredDisplayMode();
             writeCustomSettings();
             Toast.makeText(this,"Параметры сохранены. Графические изменения применятся при следующем запуске игры.",Toast.LENGTH_LONG).show();
             dialog.dismiss();NativeApp.resume();
@@ -955,6 +901,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 try(FileInputStream in=new FileInputStream(file)){int n=in.read(data);if(n>0)old=new String(data,0,n,java.nio.charset.StandardCharsets.UTF_8);}}
             String s=old;
             s=putIni(s,"Graphics","InternalResolution",String.valueOf(p.getInt("resolution",1)));
+            // PPSSPP Android HW scaler: 0=device resolution, 1=render resolution,
+            // 2=1x PSP, 3=2x PSP, 4=3x PSP.
+            s=putIni(s,"Graphics","AndroidHwScale",String.valueOf(p.getInt("hardwareResolution",0)));
             // Display layout options live in PPSSPP's dedicated landscape block,
             // not in [Graphics]. DisplayStretch makes the image fill the viewport.
             // Keep the aspect ratio at its valid PSP-native default (1.0); a zero
