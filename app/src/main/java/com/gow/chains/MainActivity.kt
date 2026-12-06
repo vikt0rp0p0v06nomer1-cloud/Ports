@@ -37,104 +37,53 @@ class MainActivity : Activity() {
         }
     }
 
-    // The bundled MP4's mdat header can advertise a length slightly larger than
-    // the actual asset. Some Android MediaPlayer decoders reject that file outright.
-    private fun repairTruncatedMdat(file: java.io.File) {
-        try {
-            java.io.RandomAccessFile(file, "rw").use { raf ->
-                val total = raf.length()
-                var offset = 0L
-                while (offset + 8L <= total) {
-                    raf.seek(offset)
-                    val declared = raf.readInt().toLong() and 0xffffffffL
-                    val typeBytes = ByteArray(4)
-                    raf.readFully(typeBytes)
-                    val type = String(typeBytes, Charsets.US_ASCII)
-                    var header = 8L
-                    var atomSize = declared
-                    if (declared == 1L) {
-                        atomSize = raf.readLong()
-                        header = 16L
-                    }
-                    if (type == "mdat" && atomSize > total - offset) {
-                        val corrected = total - offset
-                        if (corrected >= header && corrected <= Int.MAX_VALUE.toLong()) {
-                            raf.seek(offset)
-                            raf.writeInt(corrected.toInt())
-                            android.util.Log.w("GameIntro", "Repaired MP4 mdat size: $atomSize -> $corrected")
-                        }
-                        return
-                    }
-                    if (atomSize == 0L || atomSize < header || atomSize > total - offset) return
-                    offset += atomSize
-                }
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("GameIntro", "Unable to validate bundled MP4 container", e)
-        }
-    }
-
+    // Offline PSP-style startup splash. Drawn natively: no external video or network required.
     private fun playIntroThenContinue() {
-        val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
-        setContentView(root)
+        val splash = object : View(this) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            private val startAt = android.os.SystemClock.uptimeMillis()
+            private val duration = 3200L
+
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val elapsed = android.os.SystemClock.uptimeMillis() - startAt
+                val w = width.toFloat()
+                val h = height.toFloat()
+                canvas.drawColor(android.graphics.Color.BLACK)
+
+                val fadeIn = (elapsed / 550f).coerceIn(0f, 1f)
+                val fadeOut = ((duration - elapsed) / 500f).coerceIn(0f, 1f)
+                val alpha = (255f * minOf(fadeIn, fadeOut)).toInt().coerceIn(0, 255)
+
+                // Classic PSP wordmark treatment and the original-style startup caption.
+                paint.color = android.graphics.Color.WHITE
+                paint.alpha = alpha
+                paint.textAlign = android.graphics.Paint.Align.CENTER
+                paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                paint.textSize = h * 0.155f
+                canvas.drawText("PSP", w * 0.5f, h * 0.49f, paint)
+
+                paint.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+                paint.textSize = h * 0.038f
+                paint.letterSpacingCompat = 0f
+                canvas.drawText("PlayStation Portable", w * 0.5f, h * 0.565f, paint)
+
+                paint.textSize = h * 0.022f
+                paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                canvas.drawText("SONY COMPUTER ENTERTAINMENT", w * 0.5f, h * 0.91f, paint)
+
+                if (elapsed < duration) postInvalidateDelayed(16L)
+            }
+        }
+        setContentView(splash)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
-        val video = VideoView(this)
-        video.setBackgroundColor(android.graphics.Color.BLACK)
-        root.addView(video, FrameLayout.LayoutParams(-1, -1))
-        val handler = Handler(Looper.getMainLooper())
-        var continued = false
-        lateinit var timeout: Runnable
-
-        fun continueOnce() {
-            if (continued || isFinishing || isDestroyed) return
-            continued = true
-            handler.removeCallbacks(timeout)
-            try { video.setOnCompletionListener(null); video.setOnErrorListener(null); video.stopPlayback() } catch (_: Exception) {}
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (selectedGame != null) launchGame() else openFolderPicker()
-        }
-
-        timeout = Runnable {
-            android.util.Log.e("GameIntro", "Intro playback timed out")
-            continueOnce()
-        }
-        handler.postDelayed(timeout, 90000L)
-
-        try {
-            val file = java.io.File(cacheDir, "launcher_intro.mp4")
-            assets.open("intro.mp4").use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-            if (!file.isFile || file.length() < 1024L) {
-                android.util.Log.e("GameIntro", "Bundled intro.mp4 is missing or empty")
-                continueOnce()
-                return
-            }
-            repairTruncatedMdat(file)
-
-            video.setOnPreparedListener { player ->
-                if (continued) return@setOnPreparedListener
-                try {
-                    player.isLooping = false
-                    player.setVolume(1f, 1f)
-                    video.start()
-                    android.util.Log.i("GameIntro", "Intro started: ${player.videoWidth}x${player.videoHeight}, ${player.duration}ms")
-                } catch (e: Exception) {
-                    android.util.Log.e("GameIntro", "Unable to start intro playback", e)
-                    continueOnce()
-                }
-            }
-            video.setOnCompletionListener { continueOnce() }
-            video.setOnErrorListener { _, what, extra ->
-                android.util.Log.e("GameIntro", "VideoView error: $what/$extra")
-                continueOnce()
-                true
-            }
-            video.setVideoPath(file.absolutePath)
-        } catch (e: Exception) {
-            android.util.Log.e("GameIntro", "Unable to initialize bundled intro", e)
-            continueOnce()
-        }
+        }, 3200L)
     }
+
     private fun openFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
