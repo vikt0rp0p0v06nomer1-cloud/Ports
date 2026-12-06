@@ -636,7 +636,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         final java.util.Map<String,Integer> values = new java.util.HashMap<>();
         final java.util.Map<String,Boolean> toggles = new java.util.HashMap<>();
         final java.util.List<android.view.Display.Mode> hardwareModes = new java.util.ArrayList<>();
-        int defaultHardwareIndex = 0;
+        final int[] defaultHardwareIndex = new int[]{0};
         if (android.os.Build.VERSION.SDK_INT >= 23) {
             android.view.Display display = getWindowManager().getDefaultDisplay();
             java.util.Map<String,android.view.Display.Mode> uniqueModes = new java.util.LinkedHashMap<>();
@@ -648,7 +648,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             hardwareModes.addAll(uniqueModes.values());
             java.util.Collections.sort(hardwareModes, (a,b) -> Integer.compare(a.getPhysicalWidth()*a.getPhysicalHeight(), b.getPhysicalWidth()*b.getPhysicalHeight()));
             int currentModeId = display.getMode().getModeId();
-            for (int i=0;i<hardwareModes.size();i++) if (hardwareModes.get(i).getModeId()==currentModeId) defaultHardwareIndex=i;
+            for (int i=0;i<hardwareModes.size();i++) if (hardwareModes.get(i).getModeId()==currentModeId) defaultHardwareIndex[0]=i;
         }
         final android.app.Dialog dialog = new android.app.Dialog(this);
         final int gold = 0xffffc477, pale = 0xffeee2cc, muted = 0xff9d9282, red = 0xffa83232;
@@ -784,7 +784,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     android.view.Display.Mode mode=hardwareModes.get(i);
                     hardwareLabels[i]=mode.getPhysicalWidth()+"×"+mode.getPhysicalHeight()+" • "+Math.round(mode.getRefreshRate())+" Гц";
                 }
-                final int fallbackHardwareIndex=defaultHardwareIndex;
+                final int fallbackHardwareIndex=defaultHardwareIndex[0];
                 int savedHardwareIndex=prefs.getInt("hardwareResolution",fallbackHardwareIndex);
                 savedHardwareIndex=Math.max(0,Math.min(hardwareLabels.length-1,savedHardwareIndex));
                 addSetting(page,values,"hardwareResolution","Аппаратный режим экрана",0,hardwareLabels.length-1,savedHardwareIndex,hardwareLabels);
