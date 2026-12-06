@@ -217,13 +217,16 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private final float[] cameraValues = {0f, 0f};
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
         private float controlsOpacity = 0.82f;
+        private final String layoutPrefsName;
 
         TouchPad() {
             super(GameActivity.this);
             setBackgroundColor(Color.TRANSPARENT);
             // The activity window is already hardware accelerated; avoid a full-screen offscreen layer.
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
-            android.content.SharedPreferences prefs = getSharedPreferences("psp_layout", MODE_PRIVATE);
+            String selectedCollectionGame=getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains");
+            layoutPrefsName=org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "psp_layout_" + selectedCollectionGame : "psp_layout";
+            android.content.SharedPreferences prefs = getSharedPreferences(layoutPrefsName, MODE_PRIVATE);
             controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
             setAlpha(controlsOpacity);
             String saved = prefs.getString("positions", null);
@@ -272,7 +275,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     item.put("texture", textures[i]);
                     array.put(item);
                 }
-                getSharedPreferences("psp_layout", MODE_PRIVATE).edit()
+                getSharedPreferences(layoutPrefsName, MODE_PRIVATE).edit()
                     .putString("positions", array.toString())
                     .putFloat("swipe_x",swipeCenterX).putFloat("swipe_y",swipeCenterY)
                     .putFloat("swipe_scale",swipeScale).apply();
