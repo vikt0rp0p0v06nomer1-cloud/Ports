@@ -38,11 +38,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private boolean externalPadConnected = false;
 
     private void preparePpssppConfig() {
-        // v3 performance profile: prefer Vulkan on modern Android GPUs and avoid
-        // automatic frame skipping / software skinning that can make pacing feel uneven.
-        // Apply once so a user's later graphics choices are preserved.
+        // v5 throughput profile: adaptive frame pacing and a deeper GPU queue
+        // help mid-range devices sustain speed under demanding scenes.
         android.content.SharedPreferences prefs=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
-        if(!prefs.getBoolean("midrange_profile_v4",false)) {
+        if(!prefs.getBoolean("midrange_profile_v5",false)) {
             android.content.SharedPreferences.Editor e=prefs.edit();
             e.putInt("resolution",1)       // PSP native 1x
              .putInt("anisotropy",0)
@@ -50,15 +49,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
              .putInt("textureType",0)
              .putInt("msaa",0)
              .putInt("frameskip",0)
-             .putInt("buffer",1)
+             .putInt("buffer",2)
              .putInt("textureFilter",0)
              .putInt("backend",1)          // Vulkan; PPSSPP can fall back if unavailable
-             .putBoolean("autoFrameskip",false)
+             .putBoolean("autoFrameskip",true)
              .putBoolean("vsync",false)
              .putBoolean("highDepth",false)
              .putBoolean("deposterize",false)
              .putBoolean("smart2d",false)
-             .putBoolean("skipBufferEffects",false)
+             .putBoolean("skipBufferEffects",true)
              .putBoolean("hardwareTransform",true)
              .putBoolean("softwareSkinning",false)
              .putBoolean("mipmaps",false)
@@ -149,10 +148,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private int gesturePointer = -1;
         private int gestureKey = -1;
         private float gestureStartX, gestureStartY, gestureCurrentX, gestureCurrentY, gestureMaxDistance;
-        private float swipeCenterX=.7825f, swipeCenterY=.6525f, swipeScale=1f;
+        private float swipeCenterX=.75f, swipeCenterY=.55f, swipeScale=1f;
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
-        private final int[] cameraAxes = {MotionEvent.AXIS_RX, MotionEvent.AXIS_RY};
+        // PPSSPP maps its virtual right stick to Z/RZ, not RX/RY.
+        private final int[] cameraAxes = {MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ};
         private final float[] cameraValues = {0f, 0f};
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
 
@@ -173,9 +173,14 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     textures[i]=Math.max(0,Math.min(2,item.optInt("texture",0)));
                 }
             } catch (Exception ignored) {}
-            swipeCenterX=prefs.getFloat("swipe_x",.7825f);
-            swipeCenterY=prefs.getFloat("swipe_y",.6525f);
+            swipeCenterX=prefs.getFloat("swipe_x",.75f);
+            swipeCenterY=prefs.getFloat("swipe_y",.55f);
             swipeScale=Math.max(.65f,Math.min(1.5f,prefs.getFloat("swipe_scale",1f)));
+            if(!prefs.getBoolean("camera_zone_v2",false)) {
+                swipeCenterX=.75f; swipeCenterY=.55f; swipeScale=1f;
+                prefs.edit().putFloat("swipe_x",swipeCenterX).putFloat("swipe_y",swipeCenterY)
+                    .putFloat("swipe_scale",swipeScale).putBoolean("camera_zone_v2",true).apply();
+            }
         }
 
         private float fastX() { return getWidth() * .80f; }
@@ -379,10 +384,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
         // COD uses a broad gesture surface, not a virtual stick: no thumb knob,
         // circular base or fixed directional buttons are drawn.
-        private float swipeLeft(){return swipeCenterX*getWidth()-getWidth()*.2025f*swipeScale;}
-        private float swipeRight(){return swipeCenterX*getWidth()+getWidth()*.2025f*swipeScale;}
-        private float swipeTop(){return swipeCenterY*getHeight()-getHeight()*.3125f*swipeScale;}
-        private float swipeBottom(){return swipeCenterY*getHeight()+getHeight()*.3125f*swipeScale;}
+        private float swipeLeft(){return swipeCenterX*getWidth()-getWidth()*.25f*swipeScale;}
+        private float swipeRight(){return swipeCenterX*getWidth()+getWidth()*.25f*swipeScale;}
+        private float swipeTop(){return swipeCenterY*getHeight()-getHeight()*.44f*swipeScale;}
+        private float swipeBottom(){return swipeCenterY*getHeight()+getHeight()*.44f*swipeScale;}
         private void drawSwipeActionZone(Canvas c) {
             float left=swipeLeft(), top=swipeTop(), right=swipeRight(), bottom=swipeBottom();
             p.setStyle(Paint.Style.FILL);
@@ -429,8 +434,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private void updateSwipeAction(float x,float y) {
             gestureCurrentX=x; gestureCurrentY=y;
             float dx=x-gestureStartX, dy=y-gestureStartY;
-            float nx=dx/Math.max(dp(72),getWidth()*.235f);
-            float ny=dy/Math.max(dp(72),getHeight()*.285f);
+            float nx=dx/Math.max(dp(56),getWidth()*.19f);
+            float ny=dy/Math.max(dp(56),getHeight()*.24f);
             float magnitude=(float)Math.hypot(nx,ny);
             if(magnitude>1f){nx/=magnitude;ny/=magnitude;}
             setCamera(nx,ny);
@@ -486,7 +491,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                         else if(tool==2 && selected>=0 && selected<centers.length) sizes[selected]=Math.min(1.65f,sizes[selected]+.10f);
                         else if(tool==3 && selected>=5 && selected<=10) textures[selected]=(textures[selected]+1)%3;
                         else if(tool==4) {
-                            if(selected==13) { swipeCenterX=.7825f; swipeCenterY=.6525f; swipeScale=1f; }
+                            if(selected==13) { swipeCenterX=.75f; swipeCenterY=.55f; swipeScale=1f; }
                             else if(selected>=0 && selected<centers.length) { centers[selected][0]=defaults[selected][0]; centers[selected][1]=defaults[selected][1]; sizes[selected]=1f; textures[selected]=0; }
                             else { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} swipeCenterX=.7825f; swipeCenterY=.6525f; swipeScale=1f; }
                         }
@@ -542,7 +547,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 float x=e.getX(index), y=e.getY(index);
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
-                if(org.ppsspp.ppsspp.BuildConfig.IS_COD && action==MotionEvent.ACTION_DOWN && inSwipeActionZone(x,y)) {
+                if(org.ppsspp.ppsspp.BuildConfig.IS_COD && inSwipeActionZone(x,y)) {
                     gesturePointer=pid; gestureStartX=x; gestureStartY=y; gestureCurrentX=x; gestureCurrentY=y; gestureMaxDistance=0f; gestureKey=-1; clearCamera();
                     invalidate(); return true;
                 }
@@ -720,8 +725,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 addSection(page,"ПРОИЗВОДИТЕЛЬНОСТЬ");
                 addSetting(page,values,"frameskip","Пропуск кадров",0,4,prefs.getInt("frameskip",0),new String[]{"Выкл.","1","2","3","4"});
                 addSetting(page,values,"backend","Графический API",0,1,prefs.getInt("backend",0),new String[]{"OpenGL","Vulkan"});
-                addSetting(page,values,"buffer","Буфер команд GPU",0,2,prefs.getInt("buffer",1),new String[]{"Без буфера","1 кадр","2 кадра"});
-                addToggle(page,toggles,"autoFrameskip","Автоматический пропуск кадров",prefs.getBoolean("autoFrameskip",false));
+                addSetting(page,values,"buffer","Буфер команд GPU",0,2,prefs.getInt("buffer",2),new String[]{"Без буфера","1 кадр","2 кадра"});
+                addToggle(page,toggles,"autoFrameskip","Автоматический пропуск кадров",prefs.getBoolean("autoFrameskip",true));
                 addToggle(page,toggles,"vsync","Вертикальная синхронизация",prefs.getBoolean("vsync",false));
                 addToggle(page,toggles,"mipmaps","Mipmapping текстур",prefs.getBoolean("mipmaps",true));
                 addToggle(page,toggles,"deposterize","Устранение цветовых полос",prefs.getBoolean("deposterize",false));
@@ -729,7 +734,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 addToggle(page,toggles,"highDepth","Высокоточная глубина",prefs.getBoolean("highDepth",true));
                 addToggle(page,toggles,"hardwareTransform","Аппаратная обработка геометрии",prefs.getBoolean("hardwareTransform",true));
                 addToggle(page,toggles,"softwareSkinning","Программная обработка скелета",prefs.getBoolean("softwareSkinning",true));
-                addToggle(page,toggles,"skipBufferEffects","Пропуск эффектов буфера",prefs.getBoolean("skipBufferEffects",false));
+                addToggle(page,toggles,"skipBufferEffects","Пропуск эффектов буфера",prefs.getBoolean("skipBufferEffects",true));
                 addToggle(page,toggles,"trueColor","Полная точность цвета",prefs.getBoolean("trueColor",true));
             } else if(active[0]==2){
                 addSection(page,"ЗВУКОВОЙ ПРОФИЛЬ");
