@@ -562,7 +562,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             float ny=(y-evadeSwipeStartY)/Math.max(dp(52),getHeight()*.22f);
             float length=(float)Math.hypot(nx,ny);
             if(length>1f){nx/=length;ny/=length;}
-            setAnalog(nx,ny);
+            // Swipe steers the real PSP analog axes, but leaves the on-screen
+            // stick knob visually centered and stationary.
+            analogValues[0]=Math.max(-1f,Math.min(1f,nx));
+            analogValues[1]=Math.max(-1f,Math.min(1f,ny));
+            NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,analogAxes,analogValues,2);
         }
         private void endEvadeSwipe() {
             if(evadeChordHeld) {
