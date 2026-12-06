@@ -27,11 +27,10 @@ class MainActivity : Activity() {
         selectedGame = getSharedPreferences("game", MODE_PRIVATE)
             .getString("uri", null)?.let { Uri.parse(it) }
 
-        // COD has no GoW intro. For GoW, the user can disable the intro
-        // from the in-game session settings; preference is shared with GameActivity.
+        // The bundled intro is shared by both launcher editions.
         val introEnabled = getSharedPreferences("gow_audio_video", MODE_PRIVATE)
             .getBoolean("introEnabled", true)
-        if (org.ppsspp.ppsspp.BuildConfig.IS_COD || !introEnabled) {
+        if (!introEnabled) {
             if (selectedGame != null) launchGame() else openFolderPicker()
         } else {
             playIntroThenContinue()
@@ -63,7 +62,7 @@ class MainActivity : Activity() {
 
         // Avoid a permanent black screen if Android's media codec cannot prepare
         // the intro on a particular device.
-        handler.postDelayed(timeout, 12000L)
+        handler.postDelayed(timeout, 45000L)
         try {
             val file = java.io.File(cacheDir, "gow_intro.mp4")
             assets.open("intro.mp4").use { input ->
