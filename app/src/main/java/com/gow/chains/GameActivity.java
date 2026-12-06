@@ -87,6 +87,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         super.onResume();
         forceImmersiveLandscapeUi();
+        applyPreferredDisplayMode();
         refreshGamepadState();
     }
 
@@ -100,6 +101,37 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    // Apply the saved Android display mode whenever PPSSPP's activity is created/resumed.
+    // The native PPSSPP surface/EGL viewport then receives the selected physical mode;
+    // InternalResolution remains the separate PPSSPP render-scale setting.
+    private void applyPreferredDisplayMode() {
+        if (android.os.Build.VERSION.SDK_INT < 23) return;
+        try {
+            android.view.Display display=getWindowManager().getDefaultDisplay();
+            java.util.Map<String,android.view.Display.Mode> unique=new java.util.LinkedHashMap<>();
+            for(android.view.Display.Mode mode:display.getSupportedModes()) {
+                String key=mode.getPhysicalWidth()+"x"+mode.getPhysicalHeight();
+                android.view.Display.Mode old=unique.get(key);
+                if(old==null || mode.getRefreshRate()>old.getRefreshRate()) unique.put(key,mode);
+            }
+            java.util.List<android.view.Display.Mode> modes=new java.util.ArrayList<>(unique.values());
+            java.util.Collections.sort(modes,(a,b)->Integer.compare(
+                a.getPhysicalWidth()*a.getPhysicalHeight(),b.getPhysicalWidth()*b.getPhysicalHeight()));
+            if(modes.isEmpty()) return;
+            int index=getSharedPreferences("gow_audio_video",MODE_PRIVATE).getInt("hardwareResolution",0);
+            index=Math.max(0,Math.min(modes.size()-1,index));
+            android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();
+            int selectedModeId=modes.get(index).getModeId();
+            if(lp.preferredDisplayModeId!=selectedModeId) {
+                lp.preferredDisplayModeId=selectedModeId;
+                getWindow().setAttributes(lp);
+                getWindow().getDecorView().requestLayout();
+            }
+        } catch(Exception e) {
+            android.util.Log.e("DisplayMode","Unable to apply saved display mode",e);
+        }
     }
     // Block PPSSPP's native pause/stop shortcuts from controllers and Android Back.
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -859,17 +891,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 edit.putInt("textureType",mode==2?1:0);
             }
             edit.commit();
-            if (android.os.Build.VERSION.SDK_INT >= 23 && values.containsKey("hardwareResolution") && !hardwareModes.isEmpty()) {
-                int selectedIndex=Math.max(0,Math.min(hardwareModes.size()-1,values.get("hardwareResolution")));
-                try {
-                    android.view.WindowManager.LayoutParams displayParams=getWindow().getAttributes();
-                    displayParams.preferredDisplayModeId=hardwareModes.get(selectedIndex).getModeId();
-                    getWindow().setAttributes(displayParams);
-                } catch (Exception e) {
-                    android.util.Log.e("DisplayMode","Unable to apply preferred display mode",e);
-                    Toast.makeText(this,"Не удалось применить аппаратный режим экрана",Toast.LENGTH_LONG).show();
-                }
-            }
+            if(values.containsKey("hardwareResolution")) applyPreferredDisplayMode();
             writeCustomSettings();
             Toast.makeText(this,"Параметры сохранены. Графические изменения применятся при следующем запуске игры.",Toast.LENGTH_LONG).show();
             dialog.dismiss();NativeApp.resume();
