@@ -244,15 +244,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private float fastY() { return dp(38); }
         private boolean inFastForward(float x,float y) {
             float dx=x-fastX(), dy=y-fastY();
-            return dx*dx/(dp(58)*dp(58)) + dy*dy/(dp(24)*dp(24)) <= 1f;
+            return dx*dx/(dp(48)*dp(48)) + dy*dy/(dp(20)*dp(20)) <= 1f;
         }
         private float menuX() { return getWidth() * .5f; }
         private float menuY() { return dp(38); }
         private float stopX() { return getWidth() - dp(72); }
-        private boolean inStop(float x,float y) { float dx=x-stopX(),dy=y-menuY(); return dx*dx+dy*dy<dp(34)*dp(34); }
+        private boolean inStop(float x,float y) { float dx=x-stopX(),dy=y-menuY(); return dx*dx+dy*dy<dp(29)*dp(29); }
         private boolean inMenu(float x,float y) {
             float dx=x-menuX(), dy=y-menuY();
-            return dx*dx+dy*dy < dp(62)*dp(62);
+            return dx*dx+dy*dy < dp(50)*dp(50);
         }
         private void saveLayout() {
             try {
@@ -330,20 +330,20 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if (org.ppsspp.ppsspp.BuildConfig.IS_COD && editMode) drawSwipeActionZone(c);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
-            c.drawRoundRect(menuX()-dp(58),menuY()-dp(17),menuX()+dp(58),menuY()+dp(17),dp(12),dp(12),p);
-            p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(11));
-            c.drawText(editMode ? "ГОТОВО" : "МЕНЮ",menuX(),menuY()+dp(4),p);
-            p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(34),menuY()-dp(17),stopX()+dp(34),menuY()+dp(17),dp(12),dp(12),p);
-            p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10)); c.drawText("СТОП",stopX(),menuY()+dp(4),p);
+            c.drawRoundRect(menuX()-dp(46),menuY()-dp(14),menuX()+dp(46),menuY()+dp(14),dp(10),dp(10),p);
+            p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(9));
+            c.drawText(editMode ? "ГОТОВО" : "МЕНЮ",menuX(),menuY()+dp(3),p);
+            p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(27),menuY()-dp(14),stopX()+dp(27),menuY()+dp(14),dp(9),dp(9),p);
+            p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(8)); c.drawText("СТОП",stopX(),menuY()+dp(3),p);
             // The actual hold-to-fast-forward touch target is PPSSPP's native
             // Unthrottle control beneath this transparent custom label.
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(225,35,49,55));
-            c.drawRoundRect(fastX()-dp(56),fastY()-dp(20),fastX()+dp(56),fastY()+dp(20),dp(12),dp(12),p);
+            c.drawRoundRect(fastX()-dp(45),fastY()-dp(16),fastX()+dp(45),fastY()+dp(16),dp(10),dp(10),p);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.5f)); p.setColor(0xffffc477);
             c.drawRoundRect(fastX()-dp(56),fastY()-dp(20),fastX()+dp(56),fastY()+dp(20),dp(12),dp(12),p);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(10));
-            c.drawText("» УСКОРИТЬ",fastX(),fastY()+dp(4),p);
+            p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(9));
+            c.drawText("» УСКОРИТЬ",fastX(),fastY()+dp(3),p);
             if(editMode) {
                 float by=dp(88), bh=dp(28), buttonW=Math.min(dp(66),getWidth()*.11f);
                 String[] tools={"СЕТКА","− РАЗМЕР","+ РАЗМЕР","ВИД","СБРОС"};
@@ -988,7 +988,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             s=putIni(s,"Control","ShowTouchUnthrottle","True");
             s=putIni(s,"Control","UnthrottleKeyX","0.80");
             s=putIni(s,"Control","UnthrottleKeyY","0.08");
-            s=putIni(s,"Control","UnthrottleKeyScale","0.85");
+            s=putIni(s,"Control","UnthrottleKeyScale","0.70");
             byte[] configBytes=s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             try(FileOutputStream out=new FileOutputStream(file)){out.write(configBytes);}
             // PPSSPP builds may resolve the memstick from either app-external or
