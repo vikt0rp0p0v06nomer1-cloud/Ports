@@ -51,6 +51,8 @@ jobs:
         run: |
           set -euo pipefail
           grep -RIl --exclude-dir=.git 'com.kira3.ametrine' app | xargs -r sed -i 's/com\.kira3\.ametrine/com\.gow\.ps2collection/g'
+          # Keep the emulator-core library namespace intact; only the app namespace is rebranded.
+          grep -RIl --exclude-dir=.git 'com.gow.ps2collection.emucore' app | xargs -r sed -i 's/com\.gow\.ps2collection\.emucore/com\.kira3\.ametrine\.emucore/g'
           sed -i 's/namespace = "com.kira3.ametrine"/namespace = "com.gow.ps2collection"/; s/applicationId = "com.kira3.ametrine"/applicationId = "com.gow.ps2collection"/; s/compileSdk { version = release(37) }/compileSdk = 36/; s/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
           sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">God of War PS2 Collection<\//' app/src/main/res/values/strings.xml
       - name: Build optimized ARM64 APK
