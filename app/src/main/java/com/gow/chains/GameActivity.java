@@ -41,6 +41,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         // v5 throughput profile: adaptive frame pacing and a deeper GPU queue
         // help mid-range devices sustain speed under demanding scenes.
         android.content.SharedPreferences prefs=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
+        // One-time migration: fill the complete landscape viewport by default.
+        // Users can still disable stretching later from the in-game settings.
+        if(!prefs.getBoolean("fullscreen_fill_v1",false)) {
+            prefs.edit().putBoolean("stretch",true).putBoolean("fullscreen_fill_v1",true).apply();
+        }
         if(!prefs.getBoolean("midrange_profile_v6",false)) {
             android.content.SharedPreferences.Editor e=prefs.edit();
             // Adaptive skipping plus VSync and a short GPU queue improve frame pacing.
@@ -760,7 +765,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 imageEnhanceNote.setText("Использует встроенный апскейлер PPSSPP (xBRZ/Hybrid). Это качественное масштабирование, не нейросеть; режим «Качество» сильнее нагружает GPU.");
                 imageEnhanceNote.setTextColor(muted); imageEnhanceNote.setTextSize(11); imageEnhanceNote.setPadding(0,0,0,dpStatic(10)); page.addView(imageEnhanceNote);
                 addSection(page,"МАСШТАБ ИЗОБРАЖЕНИЯ");
-                addToggle(page,toggles,"stretch","Растянуть на весь экран",prefs.getBoolean("stretch",false));
+                addToggle(page,toggles,"stretch","Растянуть на весь экран",prefs.getBoolean("stretch",true));
                 TextView stretchNote=new TextView(this);
                 stretchNote.setText("Заполняет всю область экрана игры. Пропорции изображения PSP могут измениться.");
                 stretchNote.setTextColor(muted); stretchNote.setTextSize(11); stretchNote.setPadding(0,0,0,dpStatic(8)); page.addView(stretchNote);
@@ -908,7 +913,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             // not in [Graphics]. DisplayStretch makes the image fill the viewport.
             // Keep the aspect ratio at its valid PSP-native default (1.0); a zero
             // ratio is invalid and can produce broken display transforms.
-            s=putIni(s,"DisplayLayout.Landscape","DisplayStretch",p.getBoolean("stretch",false)?"True":"False");
+            s=putIni(s,"DisplayLayout.Landscape","DisplayStretch",p.getBoolean("stretch",true)?"True":"False");
             s=putIni(s,"DisplayLayout.Landscape","DisplayAspectRatio","1.0");
             s=putIni(s,"DisplayLayout.Landscape","DisplayScale","1.0");
             s=putIni(s,"DisplayLayout.Landscape","DisplayIntegerScale","False");
