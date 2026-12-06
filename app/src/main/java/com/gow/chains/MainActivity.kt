@@ -37,50 +37,53 @@ class MainActivity : Activity() {
         }
     }
 
-    // Offline PSP-style startup splash. Drawn natively: no external video or network required.
+    // Play the complete bundled PSP startup video before opening the game.
     private fun playIntroThenContinue() {
-        val splash = object : View(this) {
-            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            private val startAt = android.os.SystemClock.uptimeMillis()
-            private val duration = 3200L
-
-            override fun onDraw(canvas: android.graphics.Canvas) {
-                super.onDraw(canvas)
-                val elapsed = android.os.SystemClock.uptimeMillis() - startAt
-                val w = width.toFloat()
-                val h = height.toFloat()
-                canvas.drawColor(android.graphics.Color.BLACK)
-
-                val fadeIn = (elapsed / 550f).coerceIn(0f, 1f)
-                val fadeOut = ((duration - elapsed) / 500f).coerceIn(0f, 1f)
-                val alpha = (255f * minOf(fadeIn, fadeOut)).toInt().coerceIn(0, 255)
-
-                // Classic PSP wordmark treatment and the original-style startup caption.
-                paint.color = android.graphics.Color.WHITE
-                paint.alpha = alpha
-                paint.textAlign = android.graphics.Paint.Align.CENTER
-                paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                paint.textSize = h * 0.155f
-                canvas.drawText("PSP", w * 0.5f, h * 0.49f, paint)
-
-                paint.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
-                paint.textSize = h * 0.038f
-                canvas.drawText("PlayStation Portable", w * 0.5f, h * 0.565f, paint)
-
-                paint.textSize = h * 0.022f
-                paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
-                canvas.drawText("SONY COMPUTER ENTERTAINMENT", w * 0.5f, h * 0.91f, paint)
-
-                if (elapsed < duration) postInvalidateDelayed(16L)
+        val introFile = java.io.File(cacheDir, "psp_intro.mp4")
+        try {
+            assets.open("intro.mp4").use { input ->
+                java.io.FileOutputStream(introFile).use { output ->
+                    input.copyTo(output)
+                }
             }
+        } catch (e: Exception) {
+            continueAfterIntro()
+            return
         }
-        setContentView(splash)
+
+        val video = VideoView(this)
+        video.setBackgroundColor(android.graphics.Color.BLACK)
+        setContentView(video)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (isFinishing || isDestroyed) return@postDelayed
+
+        var continued = false
+        fun continueOnce() {
+            if (continued || isFinishing || isDestroyed) return
+            continued = true
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (selectedGame != null) launchGame() else openFolderPicker()
-        }, 3200L)
+            continueAfterIntro()
+        }
+
+        video.setOnPreparedListener { player ->
+            player.isLooping = false
+            player.setVolume(1.0f, 1.0f)
+            video.start()
+        }
+        video.setOnCompletionListener { continueOnce() }
+        video.setOnErrorListener { _, _, _ ->
+            continueOnce()
+            true
+        }
+        try {
+            video.setVideoPath(introFile.absolutePath)
+            video.requestFocus()
+        } catch (e: Exception) {
+            continueOnce()
+        }
+    }
+
+    private fun continueAfterIntro() {
+        if (selectedGame != null) launchGame() else openFolderPicker()
     }
 
     private fun openFolderPicker() {
