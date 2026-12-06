@@ -151,6 +151,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private float swipeCenterX=.7825f, swipeCenterY=.6525f;
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
+        private final int[] cameraAxes = {MotionEvent.AXIS_RX, MotionEvent.AXIS_RY};
+        private final float[] cameraValues = {0f, 0f};
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
 
         TouchPad() {
@@ -263,7 +265,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 }
                 if (i==0) { p.setColor(Color.argb(210,245,190,95)); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
             }
-            if (org.ppsspp.ppsspp.BuildConfig.IS_COD && (!externalPadConnected || editMode)) drawSwipeActionZone(c);
+            if (org.ppsspp.ppsspp.BuildConfig.IS_COD && editMode) drawSwipeActionZone(c);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
             c.drawRoundRect(menuX()-dp(58),menuY()-dp(17),menuX()+dp(58),menuY()+dp(17),dp(12),dp(12),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(11));
@@ -414,19 +416,25 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private boolean inSwipeActionZone(float x,float y) {
             return x>=swipeLeft() && x<=swipeRight() && y>=swipeTop() && y<=swipeBottom();
         }
+        private void setCamera(float x,float y) {
+            cameraValues[0]=Math.max(-1f,Math.min(1f,x));
+            cameraValues[1]=Math.max(-1f,Math.min(1f,y));
+            NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,cameraAxes,cameraValues,2);
+        }
+        private void clearCamera(){setCamera(0f,0f);}
         private void updateSwipeAction(float x,float y) {
             gestureCurrentX=x; gestureCurrentY=y;
             float dx=x-gestureStartX, dy=y-gestureStartY;
             float distance=(float)Math.hypot(dx,dy);
             gestureMaxDistance=Math.max(gestureMaxDistance,distance);
-            // Lock the first clearly recognized direction until finger release.
-            if(gestureKey>=0 || distance<dp(12)) { invalidate(); return; }
-            int next;
-            if(Math.abs(dx)>Math.abs(dy)*1.12f) next=dx>0?KeyEvent.KEYCODE_BUTTON_B:KeyEvent.KEYCODE_BUTTON_X;
-            else if(Math.abs(dy)>Math.abs(dx)*1.12f) next=dy<0?KeyEvent.KEYCODE_BUTTON_Y:KeyEvent.KEYCODE_BUTTON_A;
-            else return;
-            gestureKey=next;
-            key(gestureKey,true);
+            // The same invisible touch surface now drives the full right stick.
+            // Both axes are independent, so diagonal and all four directions work.
+            float range=Math.max(dp(48),Math.min(getWidth()*.20f,getHeight()*.31f));
+            setCamera(dx/range,dy/range);
+            if(distance>=dp(12) && gestureKey<0) {
+                if(Math.abs(dx)>Math.abs(dy)*1.12f) gestureKey=dx>0?KeyEvent.KEYCODE_BUTTON_B:KeyEvent.KEYCODE_BUTTON_X;
+                else if(Math.abs(dy)>Math.abs(dx)*1.12f) gestureKey=dy<0?KeyEvent.KEYCODE_BUTTON_Y:KeyEvent.KEYCODE_BUTTON_A;
+            }
             invalidate();
         }
         private int editorToolAt(float x,float y) {
@@ -532,7 +540,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
                 if(org.ppsspp.ppsspp.BuildConfig.IS_COD && action==MotionEvent.ACTION_DOWN && inSwipeActionZone(x,y)) {
-                    gesturePointer=pid; gestureStartX=x; gestureStartY=y; gestureCurrentX=x; gestureCurrentY=y; gestureMaxDistance=0f; gestureKey=-1;
+                    gesturePointer=pid; gestureStartX=x; gestureStartY=y; gestureCurrentX=x; gestureCurrentY=y; gestureMaxDistance=0f; gestureKey=-1; clearCamera();
                     invalidate(); return true;
                 }
                 // Let PPSSPP's native Unthrottle touch control receive this touch.
@@ -565,12 +573,12 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     updateSwipeAction(e.getX(index),e.getY(index));
                     if(gestureKey>=0) {
                         final int releaseCode=gestureKey;
-                        // Swipe length controls action duration, with a short
-                        // tap-like minimum and a capped long press.
                         float distanceDp=gestureMaxDistance/dp(1f);
                         long holdMs=Math.max(85L,Math.min(620L,85L+(long)(distanceDp*1.65f)));
+                        key(releaseCode,true);
                         gestureHandler.postDelayed(()->key(releaseCode,false),holdMs);
                     }
+                    clearCamera();
                     gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
                 }
                 if(analogPointer==pid){analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
@@ -583,7 +591,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             for(Integer k:held.values())key(k,false); held.clear();
             if(gestureKey>=0) key(gestureKey,false);
             gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
-            gestureHandler.removeCallbacksAndMessages(null);
+            gestureHandler.removeCallbacksAndMessages(null); clearCamera();
             analogPointer=-1; dynamicBaseX=-1f; dynamicBaseY=-1f; clearAnalog();
         }
     }
