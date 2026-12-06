@@ -89,7 +89,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     @Override public void onInputDeviceChanged(int id) { refreshGamepadState(); }
 
     @Override public void onResume() {
-        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         super.onResume();
         forceImmersiveLandscapeUi();
         refreshGamepadState();
@@ -994,6 +994,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             s=putIni(s,"Graphics","TrueColor",p.getBoolean("trueColor",true)?"True":"False");
             s=putIni(s,"Sound","GlobalVolume",String.valueOf(p.getInt("volume",8)));
             s=putIni(s,"General","GameBootAnimation","False");
+            // PPSSPP Screen Rotation: Auto. Android manifest/activity constrain this app
+            // to the two landscape orientations, allowing automatic left/right rotation.
+            s=putIni(s,"General","ScreenRotation","0");
             s=putIni(s,"Sound","AudioLatency",String.valueOf(p.getInt("latency",2)));
             // Keep only PPSSPP's native hold-to-unthrottle target enabled. The
             // rest of its touch overlay stays hidden; our custom pad remains visible.
