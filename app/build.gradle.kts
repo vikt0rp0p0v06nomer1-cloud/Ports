@@ -49,6 +49,8 @@ android {
 }
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
     implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("com.google.protobuf:protobuf-javalite:4.36.2")
 }
