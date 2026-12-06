@@ -25,6 +25,7 @@ class MainActivity : Activity() {
             (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
 
+        if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) { showCollectionLauncher(); return }
         selectedGame = getSharedPreferences("game", MODE_PRIVATE)
             .getString("uri", null)?.let { Uri.parse(it) }
 
@@ -123,6 +124,35 @@ class MainActivity : Activity() {
         if (selectedGame != null) launchGame() else openFolderPicker()
     }
 
+    private var collectionGame = "chains"
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+    private fun showCollectionLauncher() {
+        val root = android.widget.LinearLayout(this)
+        root.orientation = android.widget.LinearLayout.VERTICAL
+        root.setPadding(dp(12), dp(12), dp(12), dp(12))
+        root.setBackgroundColor(0xff21150f.toInt())
+        val title = android.widget.TextView(this)
+        title.text = "GOD OF WAR"; title.textSize = 28f; title.gravity = android.view.Gravity.CENTER; title.setTextColor(0xffffd18a.toInt())
+        root.addView(title, android.widget.LinearLayout.LayoutParams(-1, dp(54)))
+        val row = android.widget.LinearLayout(this); row.orientation = android.widget.LinearLayout.HORIZONTAL
+        root.addView(row, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+        fun addGame(key: String, edition: String) {
+            val col = android.widget.LinearLayout(this); col.orientation = android.widget.LinearLayout.VERTICAL; col.gravity = android.view.Gravity.CENTER; col.setPadding(dp(6),dp(6),dp(6),dp(6)); col.setBackgroundColor(0xff493126.toInt())
+            row.addView(col, android.widget.LinearLayout.LayoutParams(0,-1,1f))
+            val name = android.widget.TextView(this); name.text = "GOD OF WAR\\n" + edition; name.textSize = 18f; name.gravity = android.view.Gravity.CENTER; name.setTextColor(0xffffd18a.toInt())
+            col.addView(name, android.widget.LinearLayout.LayoutParams(-1,dp(100)))
+            val play = android.widget.Button(this); play.text = "Играть"; col.addView(play, android.widget.LinearLayout.LayoutParams(-1,dp(58)))
+            play.setOnClickListener { collectionGame = key; selectedGame = getSharedPreferences("game",MODE_PRIVATE).getString("uri_"+key,null)?.let { Uri.parse(it) }; if (selectedGame != null) { getSharedPreferences("game",MODE_PRIVATE).edit().putString("selected_game",key).apply(); playIntroThenContinue() } else openFolderPicker() }
+            val choose = android.widget.Button(this); choose.text = "Указать образ игры"; col.addView(choose, android.widget.LinearLayout.LayoutParams(-1,dp(50)))
+            choose.setOnClickListener { collectionGame = key; openFolderPicker() }
+        }
+        addGame("ghost", "GHOST OF SPARTA")
+        row.addView(android.view.View(this).apply { setBackgroundColor(0xffd4142b.toInt()) }, android.widget.LinearLayout.LayoutParams(dp(5),-1))
+        addGame("chains", "CHAINS OF OLYMPUS")
+        val options = android.widget.Button(this); options.text = "ОПЦИИ"; root.addView(options, android.widget.LinearLayout.LayoutParams(-1,dp(48)))
+        options.setOnClickListener { android.app.AlertDialog.Builder(this).setTitle("ОПЦИИ").setItems(arrayOf("Chains of Olympus","Ghost of Sparta")) { _, which -> val key = if (which == 0) "chains" else "ghost"; val p = getSharedPreferences("gow_audio_video_"+key,MODE_PRIVATE); val seek = android.widget.SeekBar(this); seek.max=80; seek.progress=(p.getFloat("controls_opacity",.82f)*100).toInt()-20; android.app.AlertDialog.Builder(this).setTitle("Прозрачность кнопок").setView(seek).setPositiveButton("СОХРАНИТЬ") { _, _ -> p.edit().putFloat("controls_opacity",(seek.progress+20)/100f).apply() }.setNegativeButton("ОТМЕНА",null).show() }.setNegativeButton("ЗАКРЫТЬ",null).show() }
+        setContentView(root)
+    }
     private fun openFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
@@ -206,9 +236,11 @@ class MainActivity : Activity() {
                 if (gameUri != null) {
                     selectedGame = gameUri
                     getSharedPreferences("game", MODE_PRIVATE).edit()
-                        .putString("tree_uri", treeUri.toString())
-                        .putString("uri", gameUri.toString()).apply()
-                    launchGame()
+                        .putString("tree_uri_" + collectionGame, treeUri.toString())
+                        .putString("uri_" + collectionGame, gameUri.toString())
+                        .putString("uri", gameUri.toString())
+                        .putString("selected_game", collectionGame).apply()
+                    if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) playIntroThenContinue() else launchGame()
                 } else {
                     Toast.makeText(this, "В папке не найден ISO / CSO / PBP", Toast.LENGTH_LONG).show()
                     openFolderPicker()
@@ -239,7 +271,7 @@ class MainActivity : Activity() {
         }
         try {
             startActivity(intent)
-            finish()
+            if (!org.ppsspp.ppsspp.BuildConfig.IS_DUO) finish()
         } catch (e: Exception) {
             launchStarted = false
             Toast.makeText(this, "Не удалось запустить игру: " + e.message, Toast.LENGTH_LONG).show()
