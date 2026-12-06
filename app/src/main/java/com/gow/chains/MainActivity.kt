@@ -47,7 +47,7 @@ class MainActivity : Activity() {
         root.addView(video, FrameLayout.LayoutParams(-1, -1))
         val handler = Handler(Looper.getMainLooper())
         var continued = false
-        val timeout = Runnable { continueOnce() }
+        lateinit var timeout: Runnable
         fun continueOnce() {
             if (continued || isFinishing) return
             continued = true
@@ -59,6 +59,7 @@ class MainActivity : Activity() {
                 else openFolderPicker()
             }
         }
+        timeout = Runnable { continueOnce() }
 
         // Avoid a permanent black screen if Android's media codec cannot prepare
         // the intro on a particular device.
