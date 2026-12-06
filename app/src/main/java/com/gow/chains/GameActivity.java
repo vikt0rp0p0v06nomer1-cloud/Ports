@@ -244,18 +244,18 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         }
 
         private float fastX() { return getWidth() * .80f; }
-        private float fastY() { return dp(38); }
+        private float fastY() { return getHeight() * .08f; }
         private boolean inFastForward(float x,float y) {
             float dx=x-fastX(), dy=y-fastY();
-            return dx*dx/(dp(48)*dp(48)) + dy*dy/(dp(20)*dp(20)) <= 1f;
+            return dx*dx/(dp(42)*dp(42)) + dy*dy/(dp(17)*dp(17)) <= 1f;
         }
         private float menuX() { return getWidth() * .5f; }
-        private float menuY() { return dp(38); }
-        private float stopX() { return getWidth() - dp(72); }
-        private boolean inStop(float x,float y) { float dx=x-stopX(),dy=y-menuY(); return dx*dx+dy*dy<dp(29)*dp(29); }
+        private float menuY() { return dp(28); }
+        private float stopX() { return getWidth() - dp(54); }
+        private boolean inStop(float x,float y) { float dx=x-stopX(),dy=y-menuY(); return dx*dx+dy*dy<dp(23)*dp(23); }
         private boolean inMenu(float x,float y) {
             float dx=x-menuX(), dy=y-menuY();
-            return dx*dx+dy*dy < dp(50)*dp(50);
+            return dx*dx+dy*dy < dp(39)*dp(39);
         }
         private void saveLayout() {
             try {
@@ -333,10 +333,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if (org.ppsspp.ppsspp.BuildConfig.IS_COD && editMode) drawSwipeActionZone(c);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
-            c.drawRoundRect(menuX()-dp(46),menuY()-dp(14),menuX()+dp(46),menuY()+dp(14),dp(10),dp(10),p);
+            c.drawRoundRect(menuX()-dp(36),menuY()-dp(12),menuX()+dp(36),menuY()+dp(12),dp(8),dp(8),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(9));
             c.drawText(editMode ? "ГОТОВО" : "МЕНЮ",menuX(),menuY()+dp(3),p);
-            p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(27),menuY()-dp(14),stopX()+dp(27),menuY()+dp(14),dp(9),dp(9),p);
+            p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(22),menuY()-dp(12),stopX()+dp(22),menuY()+dp(12),dp(7),dp(7),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(8)); c.drawText("СТОП",stopX(),menuY()+dp(3),p);
             // The actual hold-to-fast-forward touch target is PPSSPP's native
             // Unthrottle control beneath this transparent custom label.
@@ -812,7 +812,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 frameBoostNote.setTextColor(muted); frameBoostNote.setTextSize(11); frameBoostNote.setPadding(0,0,0,dpStatic(8)); page.addView(frameBoostNote);
                 addSetting(page,values,"imageEnhanceMode","Улучшение текстур",0,2,prefs.getInt("imageEnhanceMode",0),new String[]{"Выкл.","Баланс","Качество"});
                 TextView imageEnhanceNote=new TextView(this);
-                imageEnhanceNote.setText("Использует встроенный апскейлер PPSSPP (xBRZ/Hybrid). Это качественное масштабирование, не нейросеть; режим «Качество» сильнее нагружает GPU.");
+                imageEnhanceNote.setText("Использует встроенное качественное масштабирование xBRZ/Hybrid; режим «Качество» сильнее нагружает GPU.");
                 imageEnhanceNote.setTextColor(muted); imageEnhanceNote.setTextSize(11); imageEnhanceNote.setPadding(0,0,0,dpStatic(10)); page.addView(imageEnhanceNote);
                 addSection(page,"МАСШТАБ ИЗОБРАЖЕНИЯ");
                 addToggle(page,toggles,"stretch","Растянуть на весь экран",prefs.getBoolean("stretch",true));
@@ -823,7 +823,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                  int savedHardwareIndex=Math.max(0,Math.min(hardwareLabels.length-1,prefs.getInt("hardwareResolution",0)));
                  addSetting(page,values,"hardwareResolution","Аппаратное разрешение (HW scaler)",0,hardwareLabels.length-1,savedHardwareIndex,hardwareLabels);
                  TextView hardwareNote=new TextView(this);
-                 hardwareNote.setText("Аппаратный масштаб PPSSPP: нативное разрешение экрана, как у рендера или фиксированный масштаб PSP.");
+                 hardwareNote.setText("Аппаратный масштаб изображения: нативное разрешение экрана, как у рендера или фиксированный масштаб PSP.");
                  hardwareNote.setTextColor(muted); hardwareNote.setTextSize(11); hardwareNote.setPadding(0,0,0,dpStatic(8)); page.addView(hardwareNote);
                 addSetting(page,values,"resolution","Разрешение рендера PSP",1,5,prefs.getInt("resolution",1),new String[]{"1×","2×","3×","4×","5×"});
                 addSetting(page,values,"anisotropy","Анизотропная фильтрация",0,4,prefs.getInt("anisotropy",0),new String[]{"Выкл.","2×","4×","8×","16×"});
