@@ -85,7 +85,7 @@ jobs:
           test -f app/src/main/jniLibs/arm64-v8a/libppsspp_jni.so
           find app/src/main/jniLibs -type f -name '*.so' -print
       - name: Build both game launchers
-        run: gradle --no-daemon :app:assembleGowDebug :app:assembleCodDebug
+        run: gradle --no-daemon :app:assembleGowDebug :app:assembleCodDebug :app:assembleGowGhostDebug
       - uses: actions/upload-artifact@v4
         with:
           name: GodOfWar-Chains-Launcher
@@ -95,4 +95,9 @@ jobs:
         with:
           name: CallOfDuty-RoadsToVictory-Launcher
           path: app/build/outputs/apk/cod/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GodOfWar-GhostOfSparta-Launcher
+          path: app/build/outputs/apk/gowGhost/debug/*.apk
           if-no-files-found: error
