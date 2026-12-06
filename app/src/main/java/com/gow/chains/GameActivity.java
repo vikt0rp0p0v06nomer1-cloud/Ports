@@ -301,6 +301,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if (!externalPadConnected || editMode) for (int i=0;i<labels.length;i++) {
                 if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
+                if (!editMode && (i==5 || i==6) && getSharedPreferences("gow_audio_video", MODE_PRIVATE).getBoolean("hide_lr_buttons", false)) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 boolean actionTexture = i >= 5 && i <= 10;
                 if (actionTexture) {
@@ -1042,6 +1043,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             // Keep only PPSSPP's native hold-to-unthrottle target enabled. The
             // rest of its touch overlay stays hidden; our custom pad remains visible.
             s=putIni(s,"Control","ShowTouchControls","True");
+            s=putIni(s,"Control","TouchButtonHideSeconds","1");
             s=putIni(s,"Control","ShowTouchCross","False");
             s=putIni(s,"Control","ShowTouchCircle","False");
             s=putIni(s,"Control","ShowTouchSquare","False");
