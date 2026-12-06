@@ -33,7 +33,7 @@ jobs:
             ps2-source/app/build
             ps2-source/external/armsx2/build
             ps2-source/external/armsx2/platforms/android/app/.cxx
-          key: ${{ runner.os }}-gow-ps2-build-${{ hashFiles('ps2-source/gradle/libs.versions.toml', 'ps2-source/gradle/wrapper/gradle-wrapper.properties', 'ps2-source/external/armsx2/.git/HEAD') }}
+          key: ${{ runner.os }}-gow-ps2-build-${{ hashFiles('ps2-source/gradle/libs.versions.toml', 'ps2-source/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-gow-ps2-build-
             ${{ runner.os }}-gow-ps2-
