@@ -21,7 +21,6 @@ android {
             buildConfigField("boolean", "IS_COD", "false")
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "false")
-            buildConfigField("boolean", "IS_DUO", "false")
         }
         create("cod") {
             dimension = "game"
@@ -29,6 +28,7 @@ android {
             manifestPlaceholders["appLabel"] = "Call of Duty: Roads to Victory"
             buildConfigField("boolean", "IS_COD", "true")
             buildConfigField("boolean", "IS_GHOST", "false")
+            buildConfigField("boolean", "IS_DUO", "false")
         }
 
         create("gowDuo") {
