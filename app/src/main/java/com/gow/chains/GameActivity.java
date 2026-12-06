@@ -705,12 +705,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if(active[0]==0){
                 addSection(page,"СЕАНС");
-                if (!org.ppsspp.ppsspp.BuildConfig.IS_COD) {
-                    addToggle(page,toggles,"introEnabled","Видеозаставка перед запуском игры",prefs.getBoolean("introEnabled",true));
-                    TextView introNote=new TextView(this);
-                    introNote.setText("Изменение вступит в силу при следующем запуске приложения.");
-                    introNote.setTextColor(muted); introNote.setTextSize(11); introNote.setPadding(0,0,0,dpStatic(8)); page.addView(introNote);
-                }
+                addToggle(page,toggles,"introEnabled","Видеозаставка перед запуском игры",prefs.getBoolean("introEnabled",true));
+                TextView introNote=new TextView(this);
+                introNote.setText("Встроенное видео запускается перед обеими версиями порта. Изменение вступит в силу при следующем запуске приложения.");
+                introNote.setTextColor(muted); introNote.setTextSize(11); introNote.setPadding(0,0,0,dpStatic(8)); page.addView(introNote);
                 addToggle(page,toggles,"pauseHints","Подсказки управления",prefs.getBoolean("pauseHints",true));
                 addToggle(page,toggles,"showFps","Показывать FPS",prefs.getBoolean("showFps",false));
                 addToggle(page,toggles,"immersive","Скрывать системные панели",prefs.getBoolean("immersive",true));
@@ -720,7 +718,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 addSection(page,"DLSS-STYLE • ЭКСПЕРИМЕНТАЛЬНО");
                 addSetting(page,values,"frameBoostMode","Повышение плавности",0,1,prefs.getInt("frameBoostMode",prefs.getBoolean("autoFrameskip",true)?1:0),new String[]{"Выкл.","Адаптивный FPS"});
                 TextView frameBoostNote=new TextView(this);
-                frameBoostNote.setText("Адаптивный режим помогает удерживать скорость эмуляции при просадках. Это не генерация промежуточных кадров и не удваивает реальный FPS.");
+                frameBoostNote.setText("Включает адаптивный пропуск максимум одного кадра, чтобы удерживать скорость эмуляции при просадках. Это не генерация кадров и не повышает физический FPS.");
                 frameBoostNote.setTextColor(muted); frameBoostNote.setTextSize(11); frameBoostNote.setPadding(0,0,0,dpStatic(8)); page.addView(frameBoostNote);
                 addSetting(page,values,"imageEnhanceMode","Улучшение текстур",0,2,prefs.getInt("imageEnhanceMode",0),new String[]{"Выкл.","Баланс","Качество"});
                 TextView imageEnhanceNote=new TextView(this);
@@ -795,7 +793,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 edit.putBoolean("autoFrameskip",values.get("frameBoostMode")>0);
             if(values.containsKey("imageEnhanceMode")) {
                 int mode=values.get("imageEnhanceMode");
-                edit.putInt("textureScale",mode==0?0:(mode==1?2:3));
+                edit.putInt("textureScale",mode==0?0:(mode==1?1:2));
                 edit.putInt("textureType",mode==2?1:0);
             }
             edit.commit();
@@ -876,7 +874,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             s=putIni(s,"Graphics","TexScalingType",String.valueOf(p.getInt("textureType",0)));
             s=putIni(s,"Graphics","MultiSampleLevel",String.valueOf(p.getInt("msaa",0)));
             s=putIni(s,"Graphics","HighQualityDepth",p.getBoolean("highDepth",true)?"True":"False");
-            s=putIni(s,"Graphics","FrameSkip",String.valueOf(p.getInt("frameskip",0)));
+            s=putIni(s,"Graphics","FrameSkip",String.valueOf(Math.max(p.getInt("frameskip",0),p.getBoolean("autoFrameskip",false)?1:0)));
             s=putIni(s,"Graphics","GPUBackend",String.valueOf(p.getInt("backend",0)==1?3:0));
             s=putIni(s,"Graphics","InflightFrames",String.valueOf(p.getInt("buffer",1)));
             s=putIni(s,"Graphics","AutoFrameSkip",p.getBoolean("autoFrameskip",false)?"True":"False");
