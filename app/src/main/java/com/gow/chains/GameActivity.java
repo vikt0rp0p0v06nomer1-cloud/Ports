@@ -225,9 +225,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             // The activity window is already hardware accelerated; avoid a full-screen offscreen layer.
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
             String selectedCollectionGame=getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains");
-            layoutPrefsName=org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "psp_layout_" + selectedCollectionGame : "psp_layout";
+            layoutPrefsName="psp_layout";
             android.content.SharedPreferences prefs = getSharedPreferences(layoutPrefsName, MODE_PRIVATE);
-            controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
+            controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences("gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
             setAlpha(controlsOpacity);
             String saved = prefs.getString("positions", null);
             if (saved != null) try {
@@ -1037,7 +1037,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             s=putIni(s,"General","GameBootAnimation","False");
             // PPSSPP Screen Rotation: Auto. Android manifest/activity constrain this app
             // to the two landscape orientations, allowing automatic left/right rotation.
-            s=putIni(s,"General","ScreenRotation","0");
+            s=putIni(s,"General","ScreenRotation","5");
             s=putIni(s,"Sound","AudioLatency",String.valueOf(p.getInt("latency",2)));
             // Keep only PPSSPP's native hold-to-unthrottle target enabled. The
             // rest of its touch overlay stays hidden; our custom pad remains visible.
