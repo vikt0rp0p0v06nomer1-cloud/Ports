@@ -120,7 +120,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
     private final class TouchPad extends View {
         private final Paint p = new Paint(3);
-        private final Map<Integer, Integer> held = new HashMap<>();
+        private final Map<Integer, Integer> held = new HashMap<>(); // pointer -> virtual button index
         private final float[][] defaults = {
             {.12f,.76f},{.25f,.68f},{.25f,.84f},{.19f,.76f},{.31f,.76f},
             {.08f,.18f},{.92f,.18f},{.87f,.58f},{.94f,.68f},{.81f,.69f},{.88f,.80f},{.57f,.91f},{.43f,.91f}
@@ -467,6 +467,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 else NativeApp.keyUp(NativeApp.DEVICE_ID_PAD_0,code);
             }
         }
+        // Dodge is a deliberate L+R chord in the PSP control map.
+        private void button(int index, boolean down) {
+            if(index==6) {
+                key(KeyEvent.KEYCODE_BUTTON_L1,down);
+                key(KeyEvent.KEYCODE_BUTTON_R1,down);
+            } else if(index>0 && index<keys.length) {
+                key(keys[index],down);
+            }
+        }
         private void setAnalog(float x,float y) {
             analogValues[0]=Math.max(-1f,Math.min(1f,x));
             analogValues[1]=Math.max(-1f,Math.min(1f,y));
@@ -559,7 +568,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 // Pass ordinary gameplay touches through to PPSSPP's rendering surface.
                 if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
                 if(b==0){analogPointer=pid; dynamicBaseX=x; dynamicBaseY=y; setAnalog(0,0);}
-                else if(b>0){held.put(pid,keys[b]);key(keys[b],true);}
+                else if(b>0){held.put(pid,b);button(b,true);}
                 invalidate(); return true;
             }
             if(action==MotionEvent.ACTION_MOVE) {
@@ -583,13 +592,13 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
                 }
                 if(analogPointer==pid){analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
-                Integer k=held.remove(pid); if(k!=null)key(k,false);
+                Integer b=held.remove(pid); if(b!=null)button(b,false);
                 invalidate(); return true;
             }
             return true;
         }
         void releaseAll(){
-            for(Integer k:held.values())key(k,false); held.clear();
+            for(Integer b:held.values())button(b,false); held.clear();
             gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
             gestureHandler.removeCallbacksAndMessages(null); clearCamera();
             analogPointer=-1; dynamicBaseX=-1f; dynamicBaseY=-1f; clearAnalog();
