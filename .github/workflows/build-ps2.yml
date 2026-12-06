@@ -60,6 +60,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
           s = library.read_text()
@@ -185,11 +186,7 @@ jobs:
           emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
           e = emu.read_text()
           e = e.replace("core.hasActiveVm -> openMenu()", "core.hasActiveVm -> exit()")
-          menu_block = """                    if (menuOpen && current != null) {
-                          InGameMenu(current, saveSlots, selectedSlot, stateBusy, serial != null, menuActions)
-                      }
-          """
-          e = e.replace(menu_block, "")
+          e = re.sub(r'(?m)^[ \\t]*if \\(menuOpen && current != null\\) \\{\\n[ \\t]*InGameMenu\\([^\\n]+\\)\\n[ \\t]*\\}\\n?', '', e)
           emu.write_text(e)
           PY
       - name: Build optimized ARM64 APK
