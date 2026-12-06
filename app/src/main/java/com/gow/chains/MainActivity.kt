@@ -6,10 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.view.View
 import android.widget.FrameLayout
-import android.view.TextureView
-import android.graphics.SurfaceTexture
+import android.widget.VideoView
 import android.media.MediaPlayer
-import android.view.Surface
 import android.widget.Toast
 import android.os.Handler
 import android.os.Looper
@@ -40,15 +38,15 @@ class MainActivity : Activity() {
         }
     }
 
-    // Play the bundled PSP intro on a full-screen TextureView.
-    // TextureView fills the entire landscape surface instead of letterboxing it.
+    // Reliable full-screen PSP intro playback. VideoView owns the playback surface;
+    // MediaPlayer scaling mode fills the landscape display without letterboxing.
     private fun playIntroThenContinue() {
         val introFile = java.io.File(cacheDir, "psp_intro.mp4")
         try {
             assets.open("intro.mp4").use { input ->
                 java.io.FileOutputStream(introFile).use { output -> input.copyTo(output) }
             }
-            if (!introFile.exists() || introFile.length() < 1024L) {
+            if (!introFile.isFile || introFile.length() < 1024L) {
                 continueAfterIntro()
                 return
             }
@@ -57,12 +55,11 @@ class MainActivity : Activity() {
             return
         }
 
-        val texture = TextureView(this)
-        texture.isOpaque = true
-        texture.setBackgroundColor(android.graphics.Color.BLACK)
+        val video = VideoView(this)
+        video.setBackgroundColor(android.graphics.Color.BLACK)
         val root = FrameLayout(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
-            addView(texture, FrameLayout.LayoutParams(
+            addView(video, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ))
@@ -71,58 +68,41 @@ class MainActivity : Activity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         var continued = false
-        var player: MediaPlayer? = null
-        var surface: Surface? = null
-        val timeout = Handler(Looper.getMainLooper())
+        val handler = Handler(Looper.getMainLooper())
         fun finishIntro() {
             if (continued || isFinishing || isDestroyed) return
             continued = true
-            timeout.removeCallbacksAndMessages(null)
-            try { player?.stop() } catch (_: Exception) {}
-            try { player?.release() } catch (_: Exception) {}
-            player = null
-            try { surface?.release() } catch (_: Exception) {}
-            surface = null
+            handler.removeCallbacksAndMessages(null)
+            try { video.stopPlayback() } catch (_: Exception) {}
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             continueAfterIntro()
         }
 
-        // A broken/unsupported video must never trap the user on a black screen.
-        timeout.postDelayed({ finishIntro() }, 15000L)
-
-        texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
-                try {
-                    surface = Surface(st)
-                    val mp = MediaPlayer()
-                    player = mp
-                    mp.setDataSource(introFile.absolutePath)
-                    mp.setSurface(surface)
-                    mp.setVolume(1.0f, 1.0f)
-                    mp.isLooping = false
-                    mp.setOnPreparedListener {
-                        if (!continued && !isFinishing && !isDestroyed) it.start()
-                    }
-                    mp.setOnCompletionListener { finishIntro() }
-                    mp.setOnErrorListener { _, _, _ ->
-                        finishIntro()
-                        true
-                    }
-                    mp.prepareAsync()
-                } catch (_: Exception) {
-                    finishIntro()
-                }
+        // If decoding fails or the surface never becomes ready, proceed to the launcher.
+        handler.postDelayed({ finishIntro() }, 12000L)
+        video.setOnPreparedListener { mediaPlayer ->
+            if (continued || isFinishing || isDestroyed) return@setOnPreparedListener
+            try {
+                mediaPlayer.setVideoScalingMode(
+                    MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                )
+                mediaPlayer.setVolume(1.0f, 1.0f)
+                mediaPlayer.isLooping = false
+                video.start()
+            } catch (_: Exception) {
+                finishIntro()
             }
-
-            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {}
-            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                try { player?.release() } catch (_: Exception) {}
-                player = null
-                try { surface?.release() } catch (_: Exception) {}
-                surface = null
-                return true
-            }
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+        }
+        video.setOnCompletionListener { finishIntro() }
+        video.setOnErrorListener { _, _, _ ->
+            finishIntro()
+            true
+        }
+        try {
+            video.setVideoPath(introFile.absolutePath)
+            video.requestFocus()
+        } catch (_: Exception) {
+            finishIntro()
         }
     }
 
