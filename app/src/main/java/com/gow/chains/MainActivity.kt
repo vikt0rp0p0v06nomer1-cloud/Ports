@@ -42,54 +42,96 @@ class MainActivity : Activity() {
         setContentView(root)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val video = VideoView(this)
-        root.addView(video, FrameLayout.LayoutParams(-1, -1))
+        val surface = android.view.SurfaceView(this)
+        root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         val handler = Handler(Looper.getMainLooper())
         var continued = false
+        var surfaceReady = false
+        var prepared = false
+        var started = false
+        var player: android.media.MediaPlayer? = null
         lateinit var timeout: Runnable
+
         fun continueOnce() {
-            if (continued || isFinishing) return
+            if (continued || isFinishing || isDestroyed) return
             continued = true
             handler.removeCallbacks(timeout)
-            try { video.stopPlayback() } catch (_: Exception) {}
+            try { player?.setOnCompletionListener(null); player?.setOnErrorListener(null); player?.stop() } catch (_: Exception) {}
+            try { player?.reset(); player?.release() } catch (_: Exception) {}
+            player = null
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            root.post {
-                if (selectedGame != null) launchGame()
-                else openFolderPicker()
+            if (selectedGame != null) launchGame() else openFolderPicker()
+        }
+
+        fun startWhenReady() {
+            if (!continued && surfaceReady && prepared && !started) {
+                try {
+                    player?.start()
+                    started = true
+                    android.util.Log.i("GameIntro", "Intro playback started")
+                } catch (e: Exception) {
+                    android.util.Log.e("GameIntro", "Unable to start intro playback", e)
+                    continueOnce()
+                }
             }
         }
-        timeout = Runnable { continueOnce() }
 
-        // Avoid a permanent black screen if Android's media codec cannot prepare
-        // the intro on a particular device.
-        handler.postDelayed(timeout, 45000L)
+        timeout = Runnable {
+            android.util.Log.e("GameIntro", "Intro playback timed out")
+            continueOnce()
+        }
+        // Wait long enough for slower devices to initialize their hardware decoder.
+        handler.postDelayed(timeout, 60000L)
+
         try {
-            val file = java.io.File(cacheDir, "gow_intro.mp4")
+            val file = java.io.File(cacheDir, "launcher_intro.mp4")
             assets.open("intro.mp4").use { input ->
                 file.outputStream().use { output -> input.copyTo(output) }
             }
             if (!file.isFile || file.length() < 1024L) {
+                android.util.Log.e("GameIntro", "Bundled intro.mp4 is missing or empty")
                 continueOnce()
                 return
             }
-            video.setOnCompletionListener { continueOnce() }
-            video.setOnErrorListener { _, what, extra ->
-                android.util.Log.e("GameIntro", "Video playback error: $what/$extra")
+
+            val media = android.media.MediaPlayer()
+            player = media
+            media.setOnPreparedListener {
+                prepared = true
+                startWhenReady()
+            }
+            media.setOnCompletionListener { continueOnce() }
+            media.setOnErrorListener { _, what, extra ->
+                android.util.Log.e("GameIntro", "MediaPlayer error: $what/$extra")
                 continueOnce()
                 true
             }
-            video.setOnPreparedListener { player ->
-                if (!continued) {
-                    player.isLooping = false
-                    player.setVolume(1f, 1f)
-                    video.seekTo(0)
-                    video.start()
-                }
+            media.setOnInfoListener { _, what, _ ->
+                android.util.Log.i("GameIntro", "MediaPlayer info: $what")
+                false
             }
-            video.setVideoURI(Uri.fromFile(file))
-            video.requestFocus()
+            media.setDataSource(file.absolutePath)
+            media.setDisplay(surface.holder)
+            media.isLooping = false
+            media.setVolume(1f, 1f)
+            surface.holder.addCallback(object : android.view.SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                    surfaceReady = true
+                    try { media.setDisplay(holder) } catch (e: Exception) {
+                        android.util.Log.e("GameIntro", "Unable to attach video surface", e)
+                        continueOnce()
+                        return
+                    }
+                    startWhenReady()
+                }
+                override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {}
+                override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+                    surfaceReady = false
+                }
+            })
+            media.prepareAsync()
         } catch (e: Exception) {
-            android.util.Log.e("GameIntro", "Unable to load intro video", e)
+            android.util.Log.e("GameIntro", "Unable to initialize bundled intro", e)
             continueOnce()
         }
     }
