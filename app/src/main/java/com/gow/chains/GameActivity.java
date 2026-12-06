@@ -338,12 +338,12 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.drawText(editMode ? "ГОТОВО" : "МЕНЮ",menuX(),menuY()+dp(3),p);
             p.setColor(Color.argb(235,120,35,28)); c.drawRoundRect(stopX()-dp(22),menuY()-dp(12),stopX()+dp(22),menuY()+dp(12),dp(7),dp(7),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(8)); c.drawText("СТОП",stopX(),menuY()+dp(3),p);
-            // The actual hold-to-fast-forward touch target is PPSSPP's native
-            // Unthrottle control beneath this transparent custom label.
-            p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(225,35,49,55));
-            c.drawRoundRect(fastX()-dp(45),fastY()-dp(16),fastX()+dp(45),fastY()+dp(16),dp(10),dp(10),p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.5f)); p.setColor(0xffffc477);
-            c.drawRoundRect(fastX()-dp(56),fastY()-dp(20),fastX()+dp(56),fastY()+dp(20),dp(12),dp(12),p);
+            // Fully opaque custom plate masks the engine's built-in speed icon.
+            // The invisible native hold target underneath preserves hold-to-speed behavior.
+            p.setStyle(Paint.Style.FILL); p.setColor(Color.rgb(27,35,42));
+            c.drawRoundRect(fastX()-dp(47),fastY()-dp(17),fastX()+dp(47),fastY()+dp(17),dp(9),dp(9),p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.2f)); p.setColor(0xffffc477);
+            c.drawRoundRect(fastX()-dp(47),fastY()-dp(17),fastX()+dp(47),fastY()+dp(17),dp(9),dp(9),p);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(9));
             c.drawText("» УСКОРИТЬ",fastX(),fastY()+dp(3),p);
