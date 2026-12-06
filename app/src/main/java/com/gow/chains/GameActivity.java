@@ -475,7 +475,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             if (editMode) {
                 if (action==MotionEvent.ACTION_DOWN) {
                     float tx=e.getX(), ty=e.getY(), toolbarY=dp(88);
-                    if (inMenu(tx,ty)) { saveLayout(); editMode=false; selected=-1; invalidate(); return true; }
+                    // Toolbar hit-testing must precede the broad menu hit area:
+                    // the old menu radius overlapped the "+ РАЗМЕР" toolbar button.
                     int tool=editorToolAt(tx,ty);
                     if(tool>=0) {
                         if(tool==0) grid=!grid;
@@ -487,10 +488,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                         else if(tool==4) {
                             if(selected==13) { swipeCenterX=.7825f; swipeCenterY=.6525f; swipeScale=1f; }
                             else if(selected>=0 && selected<centers.length) { centers[selected][0]=defaults[selected][0]; centers[selected][1]=defaults[selected][1]; sizes[selected]=1f; textures[selected]=0; }
-                            else { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} swipeCenterX=.7825f; swipeCenterY=.6525f; }
+                            else { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} swipeCenterX=.7825f; swipeCenterY=.6525f; swipeScale=1f; }
                         }
                         saveLayout(); invalidate(); return true;
                     }
+                    if (inMenu(tx,ty)) { saveLayout(); editMode=false; selected=-1; invalidate(); return true; }
                     selected=hit(tx,ty);
                     if(selected>=0 && selected<centers.length) { dragDx=centers[selected][0]*getWidth()-tx; dragDy=centers[selected][1]*getHeight()-ty; }
                     else if(selected==13) { dragDx=swipeCenterX*getWidth()-tx; dragDy=swipeCenterY*getHeight()-ty; }
