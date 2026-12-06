@@ -212,6 +212,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private final int[] cameraAxes = {MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ};
         private final float[] cameraValues = {0f, 0f};
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
+        private float controlsOpacity = 0.82f;
 
         TouchPad() {
             super(GameActivity.this);
@@ -219,6 +220,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             // The activity window is already hardware accelerated; avoid a full-screen offscreen layer.
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
             android.content.SharedPreferences prefs = getSharedPreferences("psp_layout", MODE_PRIVATE);
+            controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences("gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
             String saved = prefs.getString("positions", null);
             if (saved != null) try {
                 JSONArray array = new JSONArray(saved);
@@ -279,6 +281,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
+            int opacityLayer=c.saveLayerAlpha(0,0,getWidth(),getHeight(),Math.round(255f*controlsOpacity));
             if (editMode) {
                 p.setColor(Color.argb(90,0,0,0)); p.setStyle(Paint.Style.FILL);
                 c.drawRect(0,0,getWidth(),getHeight(),p);
@@ -363,6 +366,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 String selectedName=selected==13?("ВЫБРАНО: ЗОНА КАМЕРЫ  •  "+Math.round(swipeScale*100)+"%  •  ПЕРЕТАЩИ ЕЁ"):(selected>=0?("ВЫБРАНО: "+editorNames[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ ИЛИ ЗОНУ СВАЙПА");
                 c.drawText(selectedName,getWidth()/2f,dp(61),p);
             }
+            c.restoreToCount(opacityLayer);
         }
 
         // Restrained, game-style monochrome action pictograms with a single red accent.
@@ -662,6 +666,27 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         }
     }
 
+    private void addOpacitySetting(LinearLayout page, android.content.SharedPreferences prefs) {
+        addSection(page,"ПРОЗРАЧНОСТЬ ЭКРАННЫХ КНОПОК");
+        TextView label=new TextView(this);
+        int initial=Math.round(prefs.getFloat("controls_opacity",.82f)*100f);
+        label.setText("Непрозрачность: "+initial+"%");
+        label.setTextColor(0xffeee2cc); label.setTextSize(12); page.addView(label);
+        SeekBar bar=new SeekBar(this); bar.setMax(80);
+        bar.setProgress(Math.max(0,Math.min(80,initial-20)));
+        page.addView(bar,new LinearLayout.LayoutParams(-1,dpStatic(42)));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar seek,int progress,boolean fromUser) {
+                int value=progress+20; label.setText("Непрозрачность: "+value+"%");
+                if(fromUser && touchPad!=null) { touchPad.controlsOpacity=value/100f; touchPad.invalidate(); }
+            }
+            public void onStartTrackingTouch(SeekBar seek) {}
+            public void onStopTrackingTouch(SeekBar seek) {
+                prefs.edit().putFloat("controls_opacity",(seek.getProgress()+20)/100f).apply();
+            }
+        });
+    }
+
     private void showStopSettings() {
         NativeApp.pause();
         final android.content.SharedPreferences prefs = getSharedPreferences("gow_audio_video", MODE_PRIVATE);
@@ -825,6 +850,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             } else if(active[0]==3){
                 addSection(page,"СЕНСОРНОЕ УПРАВЛЕНИЕ");
                 addToggle(page,toggles,"haptic","Виброотклик кнопок",prefs.getBoolean("haptic",true));
+                addOpacitySetting(page,prefs);
                 addToggle(page,toggles,"dynamicStick","Динамический аналоговый стик",prefs.getBoolean("dynamicStick",true));
                 TextView editorInfo=new TextView(this); editorInfo.setText("Положение и размер кнопок можно изменить в редакторе управления во время игры.");
                 editorInfo.setTextColor(muted); editorInfo.setTextSize(12); editorInfo.setPadding(0,dpStatic(10),0,dpStatic(10)); page.addView(editorInfo);
