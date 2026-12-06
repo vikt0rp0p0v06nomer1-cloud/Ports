@@ -8,6 +8,8 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.VideoView
 import android.widget.Toast
+import android.os.Handler
+import android.os.Looper
 import androidx.documentfile.provider.DocumentFile
 
 class MainActivity : Activity() {
@@ -25,8 +27,11 @@ class MainActivity : Activity() {
         selectedGame = getSharedPreferences("game", MODE_PRIVATE)
             .getString("uri", null)?.let { Uri.parse(it) }
 
-        // The shared GoW intro is intentionally skipped in the Call of Duty build.
-        if (org.ppsspp.ppsspp.BuildConfig.IS_COD) {
+        // COD has no GoW intro. For GoW, the user can disable the intro
+        // from the in-game session settings; preference is shared with GameActivity.
+        val introEnabled = getSharedPreferences("gow_audio_video", MODE_PRIVATE)
+            .getBoolean("introEnabled", true)
+        if (org.ppsspp.ppsspp.BuildConfig.IS_COD || !introEnabled) {
             if (selectedGame != null) launchGame() else openFolderPicker()
         } else {
             playIntroThenContinue()
@@ -36,25 +41,55 @@ class MainActivity : Activity() {
     private fun playIntroThenContinue() {
         val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
         setContentView(root)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
         val video = VideoView(this)
         root.addView(video, FrameLayout.LayoutParams(-1, -1))
+        val handler = Handler(Looper.getMainLooper())
         var continued = false
+        val timeout = Runnable { continueOnce() }
         fun continueOnce() {
-            if (continued) return
+            if (continued || isFinishing) return
             continued = true
+            handler.removeCallbacks(timeout)
+            try { video.stopPlayback() } catch (_: Exception) {}
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             root.post {
                 if (selectedGame != null) launchGame()
                 else openFolderPicker()
             }
         }
+
+        // Avoid a permanent black screen if Android's media codec cannot prepare
+        // the intro on a particular device.
+        handler.postDelayed(timeout, 12000L)
         try {
-            val file = java.io.File(cacheDir, "intro.mp4")
-            assets.open("intro.mp4").use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-            video.setVideoPath(file.absolutePath)
+            val file = java.io.File(cacheDir, "gow_intro.mp4")
+            assets.open("intro.mp4").use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (!file.isFile || file.length() < 1024L) {
+                continueOnce()
+                return
+            }
             video.setOnCompletionListener { continueOnce() }
-            video.setOnErrorListener { _, _, _ -> continueOnce(); true }
-            video.setOnPreparedListener { it.isLooping = false; video.start() }
-        } catch (_: Exception) {
+            video.setOnErrorListener { _, what, extra ->
+                android.util.Log.e("GameIntro", "Video playback error: $what/$extra")
+                continueOnce()
+                true
+            }
+            video.setOnPreparedListener { player ->
+                if (!continued) {
+                    player.isLooping = false
+                    player.setVolume(1f, 1f)
+                    video.seekTo(0)
+                    video.start()
+                }
+            }
+            video.setVideoURI(Uri.fromFile(file))
+            video.requestFocus()
+        } catch (e: Exception) {
+            android.util.Log.e("GameIntro", "Unable to load intro video", e)
             continueOnce()
         }
     }
