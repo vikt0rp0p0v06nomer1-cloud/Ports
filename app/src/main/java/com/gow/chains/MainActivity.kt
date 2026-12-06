@@ -279,7 +279,7 @@ class MainActivity : Activity() {
         root.addView(opacityLabel)
         val opacity = android.widget.SeekBar(this).apply {
             max = 80
-            progress = (prefs.getFloat("controls_opacity", .82f) * 100).toInt().minus(20).coerceIn(0,80)
+            progress = (buttonPrefs.getFloat("controls_opacity", .82f) * 100).toInt().minus(20).coerceIn(0,80)
         }
         root.addView(opacity)
         opacity.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
@@ -301,7 +301,7 @@ class MainActivity : Activity() {
         val immersive = toggle("Скрывать системные панели", "immersive", true)
         val fps = toggle("Показывать FPS", "showFps", false)
         val note = android.widget.TextView(this).apply {
-            text = "Раскладка кнопок, их размер и расположение редактируются во время игры через кнопку «МЕНЮ». Настройки и раскладка сохраняются отдельно для каждой части."
+            text = "Раскладка кнопок, их размер и расположение редактируются во время игры через кнопку «МЕНЮ». Раскладка и прозрачность кнопок общие для обеих частей; остальные параметры сохраняются отдельно."
             textSize = 11f; setTextColor(0xff777777.toInt()); setPadding(0,dp(8),0,0)
         }
         root.addView(note)
