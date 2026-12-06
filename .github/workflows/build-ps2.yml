@@ -29,9 +29,13 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            ps2-source/external/armsx2
-          key: ${{ runner.os }}-gow-ps2-${{ hashFiles('ps2-source/gradle/libs.versions.toml', 'ps2-source/gradle/wrapper/gradle-wrapper.properties') }}
+            ~/.gradle/caches/build-cache-1
+            ps2-source/app/build
+            ps2-source/external/armsx2/build
+            ps2-source/external/armsx2/platforms/android/app/.cxx
+          key: ${{ runner.os }}-gow-ps2-build-${{ hashFiles('ps2-source/gradle/libs.versions.toml', 'ps2-source/gradle/wrapper/gradle-wrapper.properties', 'ps2-source/external/armsx2/.git/HEAD') }}
           restore-keys: |
+            ${{ runner.os }}-gow-ps2-build-
             ${{ runner.os }}-gow-ps2-
       - name: Install Android SDK, NDK and CMake
         run: |
@@ -51,7 +55,7 @@ jobs:
           sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">God of War PS2 Collection<\//' app/src/main/res/values/strings.xml
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+        run: ./gradlew --build-cache --parallel --configure-on-demand --max-workers=2 --stacktrace :app:assembleDebug
       - name: Verify APK
         run: |
           APK="$(find ps2-source/app/build/outputs/apk/debug -name '*.apk' -print -quit)"
