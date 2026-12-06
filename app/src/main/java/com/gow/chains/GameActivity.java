@@ -711,6 +711,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 TextView note=new TextView(this); note.setText("Изменения профиля применяются после нажатия «СОХРАНИТЬ».");
                 note.setTextColor(muted); note.setTextSize(11); note.setPadding(0,dpStatic(14),0,0); page.addView(note);
             } else if(active[0]==1){
+                addSection(page,"DLSS-STYLE • ЭКСПЕРИМЕНТАЛЬНО");
+                addSetting(page,values,"frameBoostMode","Повышение плавности",0,1,prefs.getInt("frameBoostMode",0),new String[]{"Выкл.","Адаптивный FPS"});
+                TextView frameBoostNote=new TextView(this);
+                frameBoostNote.setText("Адаптивный режим помогает удерживать скорость эмуляции при просадках. Это не генерация промежуточных кадров и не удваивает реальный FPS.");
+                frameBoostNote.setTextColor(muted); frameBoostNote.setTextSize(11); frameBoostNote.setPadding(0,0,0,dpStatic(8)); page.addView(frameBoostNote);
+                addSetting(page,values,"imageEnhanceMode","Улучшение текстур",0,2,prefs.getInt("imageEnhanceMode",0),new String[]{"Выкл.","Баланс","Качество"});
+                TextView imageEnhanceNote=new TextView(this);
+                imageEnhanceNote.setText("Использует встроенный апскейлер PPSSPP (xBRZ/Hybrid). Это качественное масштабирование, не нейросеть; режим «Качество» сильнее нагружает GPU.");
+                imageEnhanceNote.setTextColor(muted); imageEnhanceNote.setTextSize(11); imageEnhanceNote.setPadding(0,0,0,dpStatic(10)); page.addView(imageEnhanceNote);
                 addSection(page,"МАСШТАБ ИЗОБРАЖЕНИЯ");
                 addToggle(page,toggles,"stretch","Растянуть на весь экран",prefs.getBoolean("stretch",false));
                 TextView stretchNote=new TextView(this);
@@ -777,6 +786,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             android.content.SharedPreferences.Editor edit=prefs.edit();
             for(java.util.Map.Entry<String,Integer> e:values.entrySet())edit.putInt(e.getKey(),e.getValue());
             for(java.util.Map.Entry<String,Boolean> e:toggles.entrySet())edit.putBoolean(e.getKey(),e.getValue());
+            // Honest DLSS-style fallbacks: adaptive pacing and PPSSPP's native
+            // texture scaler. Neither option pretends to be neural frame generation.
+            if(values.containsKey("frameBoostMode"))
+                edit.putBoolean("autoFrameskip",values.get("frameBoostMode")>0);
+            if(values.containsKey("imageEnhanceMode")) {
+                int mode=values.get("imageEnhanceMode");
+                edit.putInt("textureScale",mode==0?0:(mode==1?2:3));
+                edit.putInt("textureType",mode==2?1:0);
+            }
             edit.commit();
             writeCustomSettings();
             Toast.makeText(this,"Параметры сохранены. Графические изменения применятся при следующем запуске игры.",Toast.LENGTH_LONG).show();
