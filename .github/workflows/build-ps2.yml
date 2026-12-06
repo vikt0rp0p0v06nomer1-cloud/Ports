@@ -80,9 +80,9 @@ jobs:
           """
           for line in imports.splitlines():
               if line and line not in s:
-                  s = s.replace("import androidx.compose.foundation.ExperimentalFoundationApi", line + "\\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
-          start = s.index("    Scaffold(\\n", s.index("private fun LibraryContent("))
-          end = s.index("\\n}\\n\\n@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nprivate fun GameRow", start)
+                  s = s.replace("import androidx.compose.foundation.ExperimentalFoundationApi", line + "\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
+          start = s.index("    Scaffold(\n", s.index("private fun LibraryContent("))
+          end = s.index("\n}\n\n@OptIn(ExperimentalFoundationApi::class)\n@Composable\nprivate fun GameRow", start)
           replacement = """    Scaffold(
               containerColor = Color(0xFF120D0A),
               snackbarHost = { SnackbarHost(snackbarHostState) },
