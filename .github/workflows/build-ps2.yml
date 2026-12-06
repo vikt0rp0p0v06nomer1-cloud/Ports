@@ -1,4 +1,5 @@
 name: Build God of War PS2 Collection
+run-name: PS2 Collection ARM64 build
 on:
   push:
     branches: [ main ]
