@@ -152,7 +152,12 @@ class MainActivity : Activity() {
         // Prefer this build's game when a selected folder contains multiple PSP images.
         fun titleRank(file: DocumentFile): Int {
             val name = file.name?.lowercase() ?: return 10
-            return if (org.ppsspp.ppsspp.BuildConfig.IS_COD) {
+            return if (org.ppsspp.ppsspp.BuildConfig.IS_GHOST) {
+                when {
+                    "ghost of sparta" in name || "ghostofsparta" in name || "ghost_sparta" in name -> 0
+                    else -> 10
+                }
+            } else if (org.ppsspp.ppsspp.BuildConfig.IS_COD) {
                 when {
                     "roads to victory" in name || "roadstovictory" in name -> 0
                     "call of duty" in name || "callofduty" in name -> 1
@@ -160,7 +165,7 @@ class MainActivity : Activity() {
                 }
             } else {
                 when {
-                    "chains of olympus" in name || "chainsof olympus" in name -> 0
+                    "chains of olympus" in name || "chainsofolympus" in name -> 0
                     "god of war" in name || "god_of_war" in name || "gow" in name -> 1
                     else -> 10
                 }
