@@ -712,7 +712,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 note.setTextColor(muted); note.setTextSize(11); note.setPadding(0,dpStatic(14),0,0); page.addView(note);
             } else if(active[0]==1){
                 addSection(page,"DLSS-STYLE • ЭКСПЕРИМЕНТАЛЬНО");
-                addSetting(page,values,"frameBoostMode","Повышение плавности",0,1,prefs.getInt("frameBoostMode",0),new String[]{"Выкл.","Адаптивный FPS"});
+                addSetting(page,values,"frameBoostMode","Повышение плавности",0,1,prefs.getInt("frameBoostMode",prefs.getBoolean("autoFrameskip",true)?1:0),new String[]{"Выкл.","Адаптивный FPS"});
                 TextView frameBoostNote=new TextView(this);
                 frameBoostNote.setText("Адаптивный режим помогает удерживать скорость эмуляции при просадках. Это не генерация промежуточных кадров и не удваивает реальный FPS.");
                 frameBoostNote.setTextColor(muted); frameBoostNote.setTextSize(11); frameBoostNote.setPadding(0,0,0,dpStatic(8)); page.addView(frameBoostNote);
@@ -728,15 +728,12 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 addSetting(page,values,"resolution","Внутреннее разрешение PSP",1,5,prefs.getInt("resolution",1),new String[]{"1×","2×","3×","4×","5×"});
                 addSetting(page,values,"anisotropy","Анизотропная фильтрация",0,4,prefs.getInt("anisotropy",0),new String[]{"Выкл.","2×","4×","8×","16×"});
                 addSetting(page,values,"textureFilter","Фильтрация текстур",0,3,prefs.getInt("textureFilter",1),new String[]{"Авто","Ближайшая","Линейная","Макс. качество"});
-                addSetting(page,values,"textureScale","Масштабирование текстур",0,5,prefs.getInt("textureScale",0),new String[]{"Выкл.","2×","3×","4×","5×","6×"});
-                addSetting(page,values,"textureType","Алгоритм масштабирования",0,3,prefs.getInt("textureType",0),new String[]{"xBRZ","Hybrid","Bicubic","Hybrid + Bicubic"});
-                addSetting(page,values,"msaa","Сглаживание MSAA",0,4,prefs.getInt("msaa",0),new String[]{"Выкл.","2×","4×","8×","16×"});
+                 addSetting(page,values,"msaa","Сглаживание MSAA",0,4,prefs.getInt("msaa",0),new String[]{"Выкл.","2×","4×","8×","16×"});
                 addSection(page,"ПРОИЗВОДИТЕЛЬНОСТЬ");
                 addSetting(page,values,"frameskip","Пропуск кадров",0,4,prefs.getInt("frameskip",0),new String[]{"Выкл.","1","2","3","4"});
                 addSetting(page,values,"backend","Графический API",0,1,prefs.getInt("backend",0),new String[]{"OpenGL","Vulkan"});
                 addSetting(page,values,"buffer","Буфер команд GPU",0,2,prefs.getInt("buffer",2),new String[]{"Без буфера","1 кадр","2 кадра"});
-                addToggle(page,toggles,"autoFrameskip","Автоматический пропуск кадров",prefs.getBoolean("autoFrameskip",true));
-                addToggle(page,toggles,"vsync","Вертикальная синхронизация",prefs.getBoolean("vsync",false));
+                 addToggle(page,toggles,"vsync","Вертикальная синхронизация",prefs.getBoolean("vsync",false));
                 addToggle(page,toggles,"mipmaps","Mipmapping текстур",prefs.getBoolean("mipmaps",true));
                 addToggle(page,toggles,"deposterize","Устранение цветовых полос",prefs.getBoolean("deposterize",false));
                 addToggle(page,toggles,"smart2d","Умная фильтрация 2D",prefs.getBoolean("smart2d",false));
