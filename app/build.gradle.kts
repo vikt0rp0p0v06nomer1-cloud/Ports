@@ -21,6 +21,7 @@ android {
             buildConfigField("boolean", "IS_COD", "false")
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "false")
+            buildConfigField("boolean", "IS_DUO", "false")
         }
         create("cod") {
             dimension = "game"
