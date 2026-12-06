@@ -1,0 +1,63 @@
+name: Build God of War PS2 Collection
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/build-ps2.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-ps2:
+    name: Build PS2 emulator app (ARM64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Ametrine PS2 frontend
+        uses: actions/checkout@v4
+        with:
+          repository: kiraponz/Ametrine
+          ref: main
+          submodules: recursive
+          path: ps2-source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ps2-source/external/armsx2
+          key: ${{ runner.os }}-gow-ps2-${{ hashFiles('ps2-source/gradle/libs.versions.toml', 'ps2-source/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gow-ps2-
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
+      - name: Prepare native ARM64 PS2 core
+        working-directory: ps2-source
+        run: |
+          chmod +x gradlew scripts/setup-armsx2.sh
+          ./scripts/setup-armsx2.sh
+      - name: Rebrand as God of War PS2 Collection
+        working-directory: ps2-source
+        run: |
+          set -euo pipefail
+          grep -RIl --exclude-dir=.git 'com.kira3.ametrine' app | xargs -r sed -i 's/com\.kira3\.ametrine/com\.gow\.ps2collection/g'
+          sed -i 's/namespace = "com.kira3.ametrine"/namespace = "com.gow.ps2collection"/; s/applicationId = "com.kira3.ametrine"/applicationId = "com.gow.ps2collection"/' app/build.gradle.kts
+          sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">God of War PS2 Collection<\//' app/src/main/res/values/strings.xml
+      - name: Build optimized ARM64 APK
+        working-directory: ps2-source
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+      - name: Verify APK
+        run: |
+          APK="$(find ps2-source/app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -n "$APK"
+          echo "Built: $APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GodOfWar-PS2-Collection
+          path: ps2-source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
