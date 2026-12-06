@@ -233,7 +233,7 @@ class MainActivity : Activity() {
             // the first-run "choose PSP data folder" wizard and keeps saves inside this app.
             val pspData = java.io.File(filesDir, "PSP")
             pspData.mkdirs()
-            putExtra(org.ppsspp.ppsspp.PpssppActivity.ARGS_EXTRA_KEY, "--memstick=${pspData.absolutePath}")
+            putExtra(org.ppsspp.ppsspp.PpssppActivity.ARGS_EXTRA_KEY, "--memstick=${pspData.absolutePath} --skip-logo")
             clipData = android.content.ClipData.newRawUri("PSP game image", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
