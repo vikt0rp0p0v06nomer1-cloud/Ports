@@ -55,6 +55,143 @@ jobs:
           grep -RIl --exclude-dir=.git 'com.gow.ps2collection.emucore' app | xargs -r sed -i 's/com\.gow\.ps2collection\.emucore/com\.kira3\.ametrine\.emucore/g'
           sed -i 's/namespace = "com.kira3.ametrine"/namespace = "com.gow.ps2collection"/; s/applicationId = "com.kira3.ametrine"/applicationId = "com.gow.ps2collection"/; s/compileSdk { version = release(37) }/compileSdk = 36/; s/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
           sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">God of War PS2 Collection<\//' app/src/main/res/values/strings.xml
+      - name: Apply God of War Collection interface
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          s = library.read_text()
+          imports = """import androidx.compose.foundation.background
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.height
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material3.Button
+          import androidx.compose.material3.Card
+          import androidx.compose.material3.CardDefaults
+          import androidx.compose.material3.LinearProgressIndicator
+          import androidx.compose.material3.OutlinedButton
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.text.font.FontWeight
+          """
+          for line in imports.splitlines():
+              if line and line not in s:
+                  s = s.replace("import androidx.compose.foundation.ExperimentalFoundationApi", line + "\\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
+          start = s.index("    Scaffold(\\n", s.index("private fun LibraryContent("))
+          end = s.index("\\n}\\n\\n@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nprivate fun GameRow", start)
+          replacement = """    Scaffold(
+              containerColor = Color(0xFF120D0A),
+              snackbarHost = { SnackbarHost(snackbarHostState) },
+          ) { innerPadding ->
+              Box(
+                  Modifier.fillMaxSize()
+                      .padding(innerPadding)
+                      .background(Brush.verticalGradient(listOf(Color(0xFF100B09), Color(0xFF382219), Color(0xFF130E0B))))
+              ) {
+                  Column(
+                      Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                  ) {
+                      Text(
+                          "GOD OF WAR",
+                          style = MaterialTheme.typography.headlineLarge,
+                          color = Color(0xFFFFD18A),
+                          fontWeight = FontWeight.Black,
+                          textAlign = TextAlign.Center,
+                      )
+                      Text(
+                          "THE GOD OF WAR COLLECTION",
+                          style = MaterialTheme.typography.labelMedium,
+                          color = Color(0xFFD0B99E),
+                          textAlign = TextAlign.Center,
+                      )
+                      Box(
+                          Modifier.fillMaxWidth(0.76f).padding(top = 10.dp, bottom = 14.dp).height(2.dp)
+                              .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFD7A45B), Color(0xFFFFE0A8), Color(0xFFD7A45B), Color.Transparent)))
+                      )
+
+                      if (state.bios == null) {
+                          Card(
+                              modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                              colors = CardDefaults.cardColors(containerColor = Color(0xFF492D20)),
+                              shape = RoundedCornerShape(10.dp),
+                          ) {
+                              Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                  Text("ТРЕБУЕТСЯ BIOS PLAYSTATION 2", color = Color(0xFFFFD18A), fontWeight = FontWeight.Bold)
+                                  Text("Добавь свой BIOS один раз — приложение сохранит его для следующих запусков.", color = Color(0xFFE8D5BF), textAlign = TextAlign.Center)
+                                  Button(onClick = onOpenBios, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                      Text("УСТАНОВИТЬ BIOS")
+                                  }
+                              }
+                          }
+                      }
+
+                      val games = state.games
+                      when {
+                          games == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+                          !state.hasGameFolder || games.isEmpty() -> {
+                              Text(
+                                  if (!state.hasGameFolder) "ВЫБЕРИ ПАПКУ С ИГРАМИ" else "В ПАПКЕ НЕ НАЙДЕНЫ ОБРАЗЫ PS2",
+                                  color = Color(0xFFE9D6C0),
+                                  style = MaterialTheme.typography.titleMedium,
+                                  textAlign = TextAlign.Center,
+                                  modifier = Modifier.padding(vertical = 22.dp),
+                              )
+                              Button(onClick = onPickGameFolder, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                                  Text("УКАЗАТЬ ПАПКУ С ИГРАМИ")
+                              }
+                          }
+                          else -> {
+                              games.forEachIndexed { index, game ->
+                                  Card(
+                                      modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                      colors = CardDefaults.cardColors(containerColor = if (index % 2 == 0) Color(0xFF35231D) else Color(0xFF241713)),
+                                      shape = RoundedCornerShape(12.dp),
+                                  ) {
+                                      Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp)) {
+                                          Text("GOD OF WAR", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                          Text(game.title.uppercase(), color = Color(0xFFFFE8CC), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                          Text(game.details(), color = Color(0xFFCDB9A4), style = MaterialTheme.typography.bodySmall)
+                                          Button(onClick = { onGameClick(game) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                                              Text("ИГРАТЬ")
+                                          }
+                                      }
+                                  }
+                              }
+                              OutlinedButton(onClick = onPickGameFolder, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                                  Text("ИЗМЕНИТЬ ПАПКУ С ИГРАМИ")
+                              }
+                          }
+                      }
+
+                      Row(
+                          Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                          horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      ) {
+                          OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Text("ОПЦИИ") }
+                          OutlinedButton(onClick = onOpenBios, modifier = Modifier.weight(1f)) { Text("BIOS") }
+                      }
+                      Text("PLAYSTATION 2 • ARM64", color = Color(0xFFB79A7D), style = MaterialTheme.typography.labelSmall)
+                  }
+              }
+          }"""
+          s = s[:start] + replacement + s[end:]
+          library.write_text(s)
+
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          e = e.replace("core.hasActiveVm -> openMenu()", "core.hasActiveVm -> exit()")
+          menu_block = """                    if (menuOpen && current != null) {
+                          InGameMenu(current, saveSlots, selectedSlot, stateBusy, serial != null, menuActions)
+                      }
+          """
+          e = e.replace(menu_block, "")
+          emu.write_text(e)
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: ./gradlew --build-cache --parallel --configure-on-demand --max-workers=2 --stacktrace :app:assembleDebug
