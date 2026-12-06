@@ -38,11 +38,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private boolean externalPadConnected = false;
 
     private void preparePpssppConfig() {
-        // One-time balanced profile for Snapdragon 680-class / Helio G85-class
-        // devices. Keep native resolution and expensive post-processing off by
-        // default; users can still raise quality in the in-game graphics menu.
+        // v3 performance profile: prefer Vulkan on modern Android GPUs and avoid
+        // automatic frame skipping / software skinning that can make pacing feel uneven.
+        // Apply once so a user's later graphics choices are preserved.
         android.content.SharedPreferences prefs=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
-        if(!prefs.getBoolean("midrange_profile_v2",false)) {
+        if(!prefs.getBoolean("midrange_profile_v3",false)) {
             android.content.SharedPreferences.Editor e=prefs.edit();
             e.putInt("resolution",1)       // PSP native 1x
              .putInt("anisotropy",0)
@@ -50,19 +50,20 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
              .putInt("textureType",0)
              .putInt("msaa",0)
              .putInt("frameskip",0)
-             .putInt("buffer",1)
+             .putInt("buffer",2)
              .putInt("textureFilter",0)
-             .putBoolean("autoFrameskip",true)
+             .putInt("backend",1)          // Vulkan; PPSSPP can fall back if unavailable
+             .putBoolean("autoFrameskip",false)
              .putBoolean("vsync",false)
              .putBoolean("highDepth",false)
              .putBoolean("deposterize",false)
              .putBoolean("smart2d",false)
              .putBoolean("skipBufferEffects",false)
              .putBoolean("hardwareTransform",true)
-             .putBoolean("softwareSkinning",true)
-             .putBoolean("mipmaps",true)
+             .putBoolean("softwareSkinning",false)
+             .putBoolean("mipmaps",false)
              .putBoolean("trueColor",true)
-             .putBoolean("midrange_profile_v2",true)
+             .putBoolean("midrange_profile_v3",true)
              .apply();
         }
         writeCustomSettings();
