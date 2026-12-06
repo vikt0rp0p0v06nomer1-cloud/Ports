@@ -56,17 +56,12 @@ class MainActivity : Activity() {
             return
         }
 
-        val playerView = androidx.media3.ui.PlayerView(this).apply {
-            useController = false
-            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            setShutterBackgroundColor(android.graphics.Color.BLACK)
-            setBackgroundColor(android.graphics.Color.BLACK)
-            // Explicitly attach a TextureView instead of PlayerView's default SurfaceView.
-            setVideoTextureView(android.view.TextureView(this@MainActivity))
-        }
+        // Use a plain TextureView as ExoPlayer's output surface. PlayerView does
+        // not expose a public TextureView setter in this Media3 version.
+        val textureView = android.view.TextureView(this)
         val root = FrameLayout(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
-            addView(playerView, FrameLayout.LayoutParams(
+            addView(textureView, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ))
@@ -87,14 +82,14 @@ class MainActivity : Activity() {
             continueAfterIntro()
             return
         }
-        playerView.player = exoPlayer
+        exoPlayer.setVideoTextureView(textureView)
 
         fun finishIntro() {
             if (continued || isFinishing || isDestroyed) return
             continued = true
             handler.removeCallbacksAndMessages(null)
             try {
-                playerView.player = null
+                exoPlayer.clearVideoTextureView(textureView)
                 exoPlayer.release()
             } catch (_: Exception) {}
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
