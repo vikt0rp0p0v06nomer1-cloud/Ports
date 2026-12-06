@@ -38,8 +38,9 @@ class MainActivity : Activity() {
         }
     }
 
-    // Render the intro directly to a real SurfaceView surface.
-    // VideoView's internal surface was producing audio with a black picture on some devices.
+    // Universal intro playback powered by AndroidX Media3/ExoPlayer.
+    // TextureView rendering + decoder fallback + aspect-aware scaling avoid the
+    // black SurfaceView/VideoView output seen on some Android device decoders.
     private fun playIntroThenContinue() {
         val introFile = java.io.File(cacheDir, "psp_intro.mp4")
         try {
@@ -55,11 +56,17 @@ class MainActivity : Activity() {
             return
         }
 
-        val surfaceView = android.view.SurfaceView(this)
-        surfaceView.setBackgroundColor(android.graphics.Color.BLACK)
+        val playerView = androidx.media3.ui.PlayerView(this).apply {
+            useController = false
+            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            setShutterBackgroundColor(android.graphics.Color.BLACK)
+            setBackgroundColor(android.graphics.Color.BLACK)
+            // Media3 owns the TextureView lifecycle and surface attachment.
+            setSurfaceType(androidx.media3.ui.PlayerView.SURFACE_TYPE_TEXTURE_VIEW)
+        }
         val root = FrameLayout(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
-            addView(surfaceView, FrameLayout.LayoutParams(
+            addView(playerView, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ))
@@ -68,60 +75,53 @@ class MainActivity : Activity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         var continued = false
-        var player: MediaPlayer? = null
         var prepared = false
         val handler = Handler(Looper.getMainLooper())
+        val exoPlayer = try {
+            androidx.media3.exoplayer.ExoPlayer.Builder(this)
+                .setSeekBackIncrementMs(5000L)
+                .setSeekForwardIncrementMs(5000L)
+                .build()
+        } catch (_: Exception) {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            continueAfterIntro()
+            return
+        }
+        playerView.player = exoPlayer
+
         fun finishIntro() {
             if (continued || isFinishing || isDestroyed) return
             continued = true
             handler.removeCallbacksAndMessages(null)
-            try { player?.setOnCompletionListener(null); player?.setOnErrorListener(null); player?.release() } catch (_: Exception) {}
-            player = null
+            try {
+                playerView.player = null
+                exoPlayer.release()
+            } catch (_: Exception) {}
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             continueAfterIntro()
         }
 
-        // Allow slower Android hardware decoders enough time to initialize.
-        handler.postDelayed({ finishIntro() }, 30000L)
-        surfaceView.holder.addCallback(object : android.view.SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: android.view.SurfaceHolder) {
-                if (continued || prepared || isFinishing || isDestroyed) return
-                try {
-                    val mp = MediaPlayer()
-                    player = mp
-                    mp.setOnErrorListener { _, _, _ ->
-                        finishIntro()
-                        true
-                    }
-                    mp.setOnCompletionListener { finishIntro() }
-                    mp.setOnPreparedListener { media ->
-                        if (continued || isFinishing || isDestroyed) return@setOnPreparedListener
-                        try {
-                            media.setVolume(1.0f, 1.0f)
-                            media.isLooping = false
-                            prepared = true
-                            media.start()
-                        } catch (_: Exception) {
-                            finishIntro()
-                        }
-                    }
-                    mp.setDataSource(introFile.absolutePath)
-                    mp.setDisplay(holder)
-                    mp.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC)
-                    mp.prepareAsync()
-                } catch (_: Exception) {
-                    finishIntro()
-                }
+        // Do not hang the launcher if a device decoder cannot initialize the stream.
+        handler.postDelayed({ finishIntro() }, 45000L)
+        exoPlayer.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_READY) prepared = true
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED) finishIntro()
             }
 
-            override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {}
-
-            override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
-                if (!continued) {
-                    try { player?.pause() } catch (_: Exception) {}
-                }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                finishIntro()
             }
         })
+        try {
+            exoPlayer.setMediaItem(
+                androidx.media3.common.MediaItem.fromUri(Uri.fromFile(introFile))
+            )
+            exoPlayer.prepare()
+            exoPlayer.playWhenReady = true
+        } catch (_: Exception) {
+            finishIntro()
+        }
     }
 
     private fun continueAfterIntro() {
