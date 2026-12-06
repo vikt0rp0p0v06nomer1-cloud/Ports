@@ -705,6 +705,12 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if(active[0]==0){
                 addSection(page,"СЕАНС");
+                if (!org.ppsspp.ppsspp.BuildConfig.IS_COD) {
+                    addToggle(page,toggles,"introEnabled","Видеозаставка перед запуском игры",prefs.getBoolean("introEnabled",true));
+                    TextView introNote=new TextView(this);
+                    introNote.setText("Изменение вступит в силу при следующем запуске приложения.");
+                    introNote.setTextColor(muted); introNote.setTextSize(11); introNote.setPadding(0,0,0,dpStatic(8)); page.addView(introNote);
+                }
                 addToggle(page,toggles,"pauseHints","Подсказки управления",prefs.getBoolean("pauseHints",true));
                 addToggle(page,toggles,"showFps","Показывать FPS",prefs.getBoolean("showFps",false));
                 addToggle(page,toggles,"immersive","Скрывать системные панели",prefs.getBoolean("immersive",true));
