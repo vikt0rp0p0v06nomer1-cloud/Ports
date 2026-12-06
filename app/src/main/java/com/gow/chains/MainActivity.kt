@@ -42,13 +42,14 @@ class MainActivity : Activity() {
         setContentView(root)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val surface = android.view.SurfaceView(this)
+        val video = android.view.TextureView(this)
         val handler = Handler(Looper.getMainLooper())
         var continued = false
         var surfaceReady = false
         var prepared = false
         var started = false
         var player: android.media.MediaPlayer? = null
+        var videoSurface: android.view.Surface? = null
         lateinit var timeout: Runnable
 
         fun continueOnce() {
@@ -58,6 +59,8 @@ class MainActivity : Activity() {
             try { player?.setOnCompletionListener(null); player?.setOnErrorListener(null); player?.stop() } catch (_: Exception) {}
             try { player?.reset(); player?.release() } catch (_: Exception) {}
             player = null
+            try { videoSurface?.release() } catch (_: Exception) {}
+            videoSurface = null
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (selectedGame != null) launchGame() else openFolderPicker()
         }
@@ -79,24 +82,45 @@ class MainActivity : Activity() {
             android.util.Log.e("GameIntro", "Intro playback timed out")
             continueOnce()
         }
-        // Wait long enough for slower devices to initialize their hardware decoder.
         handler.postDelayed(timeout, 60000L)
+
+        video.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(texture: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                if (continued) return
+                try {
+                    videoSurface = android.view.Surface(texture)
+                    surfaceReady = true
+                    player?.setSurface(videoSurface)
+                    startWhenReady()
+                } catch (e: Exception) {
+                    android.util.Log.e("GameIntro", "Unable to attach TextureView surface", e)
+                    continueOnce()
+                }
+            }
+            override fun onSurfaceTextureSizeChanged(texture: android.graphics.SurfaceTexture, width: Int, height: Int) {}
+            override fun onSurfaceTextureDestroyed(texture: android.graphics.SurfaceTexture): Boolean {
+                surfaceReady = false
+                try { videoSurface?.release() } catch (_: Exception) {}
+                videoSurface = null
+                return true
+            }
+            override fun onSurfaceTextureUpdated(texture: android.graphics.SurfaceTexture) {}
+        }
+        root.addView(video, FrameLayout.LayoutParams(-1, -1))
 
         try {
             val file = java.io.File(cacheDir, "launcher_intro.mp4")
-            assets.open("intro.mp4").use { input ->
-                file.outputStream().use { output -> input.copyTo(output) }
-            }
+            assets.open("intro.mp4").use { input -> file.outputStream().use { output -> input.copyTo(output) } }
             if (!file.isFile || file.length() < 1024L) {
                 android.util.Log.e("GameIntro", "Bundled intro.mp4 is missing or empty")
                 continueOnce()
                 return
             }
-
             val media = android.media.MediaPlayer()
             player = media
-            media.setOnPreparedListener {
+            media.setOnPreparedListener { mp ->
                 prepared = true
+                android.util.Log.i("GameIntro", "Intro prepared: ${mp.videoWidth}x${mp.videoHeight}, ${mp.duration}ms")
                 startWhenReady()
             }
             media.setOnCompletionListener { continueOnce() }
@@ -105,38 +129,19 @@ class MainActivity : Activity() {
                 continueOnce()
                 true
             }
-            media.setOnInfoListener { _, what, _ ->
-                android.util.Log.i("GameIntro", "MediaPlayer info: $what")
+            media.setOnInfoListener { _, what, extra ->
+                android.util.Log.i("GameIntro", "MediaPlayer info: $what/$extra")
                 false
             }
             media.setDataSource(file.absolutePath)
             media.isLooping = false
             media.setVolume(1f, 1f)
-            // Register the callback BEFORE attaching the SurfaceView. Otherwise Android can
-            // create the surface before the listener is registered and playback waits forever.
-            surface.holder.addCallback(object : android.view.SurfaceHolder.Callback {
-                override fun surfaceCreated(holder: android.view.SurfaceHolder) {
-                    surfaceReady = true
-                    try { media.setDisplay(holder) } catch (e: Exception) {
-                        android.util.Log.e("GameIntro", "Unable to attach video surface", e)
-                        continueOnce()
-                        return
-                    }
-                    startWhenReady()
-                }
-                override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {}
-                override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
-                    surfaceReady = false
-                }
-            })
-            root.addView(surface, FrameLayout.LayoutParams(-1, -1))
             media.prepareAsync()
         } catch (e: Exception) {
             android.util.Log.e("GameIntro", "Unable to initialize bundled intro", e)
             continueOnce()
         }
     }
-
     private fun openFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
