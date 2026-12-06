@@ -914,9 +914,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             // Keep the aspect ratio at its valid PSP-native default (1.0); a zero
             // ratio is invalid and can produce broken display transforms.
             s=putIni(s,"DisplayLayout.Landscape","DisplayStretch",p.getBoolean("stretch",true)?"True":"False");
+            // Ignore Android cutout/system-bar insets and center the PSP viewport.
+            // Stretch forces independent X/Y scaling so the image reaches every edge.
             s=putIni(s,"DisplayLayout.Landscape","DisplayAspectRatio","1.0");
             s=putIni(s,"DisplayLayout.Landscape","DisplayScale","1.0");
+            s=putIni(s,"DisplayLayout.Landscape","DisplayOffsetX","0.5");
+            s=putIni(s,"DisplayLayout.Landscape","DisplayOffsetY","0.5");
             s=putIni(s,"DisplayLayout.Landscape","DisplayIntegerScale","False");
+            s=putIni(s,"DisplayLayout.Landscape","IgnoreScreenInsets","True");
+            s=putIni(s,"DisplayLayout.Landscape","DisplayCropTo16x9","False");
             s=putIni(s,"Graphics","AnisotropyLevel",String.valueOf(p.getInt("anisotropy",0)));
             s=putIni(s,"Graphics","TextureFiltering",String.valueOf(p.getInt("textureFilter",1)));
             s=putIni(s,"Graphics","TexScalingLevel",String.valueOf(p.getInt("textureScale",0)));
