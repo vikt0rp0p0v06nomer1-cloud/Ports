@@ -36,7 +36,7 @@ jobs:
       - name: Install Android SDK, NDK and CMake
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
       - name: Prepare native ARM64 PS2 core
         working-directory: ps2-source
         run: |
@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -RIl --exclude-dir=.git 'com.kira3.ametrine' app | xargs -r sed -i 's/com\.kira3\.ametrine/com\.gow\.ps2collection/g'
-          sed -i 's/namespace = "com.kira3.ametrine"/namespace = "com.gow.ps2collection"/; s/applicationId = "com.kira3.ametrine"/applicationId = "com.gow.ps2collection"/' app/build.gradle.kts
+          sed -i 's/namespace = "com.kira3.ametrine"/namespace = "com.gow.ps2collection"/; s/applicationId = "com.kira3.ametrine"/applicationId = "com.gow.ps2collection"/; s/compileSdk { version = release(37) }/compileSdk = 36/; s/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
           sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">God of War PS2 Collection<\//' app/src/main/res/values/strings.xml
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
