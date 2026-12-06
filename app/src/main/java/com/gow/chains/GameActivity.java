@@ -63,7 +63,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
              .putBoolean("softwareSkinning",false)
              .putBoolean("mipmaps",false)
              .putBoolean("trueColor",true)
-             .putBoolean("midrange_profile_v5",true)
+             .putBoolean("midrange_profile_v6",true)
              .apply();
         }
         writeCustomSettings();
@@ -784,7 +784,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     android.view.Display.Mode mode=hardwareModes.get(i);
                     hardwareLabels[i]=mode.getPhysicalWidth()+"×"+mode.getPhysicalHeight()+" • "+Math.round(mode.getRefreshRate())+" Гц";
                 }
-                int savedHardwareIndex=prefs.getInt("hardwareResolution",defaultHardwareIndex);
+                final int fallbackHardwareIndex=defaultHardwareIndex;
+                int savedHardwareIndex=prefs.getInt("hardwareResolution",fallbackHardwareIndex);
                 savedHardwareIndex=Math.max(0,Math.min(hardwareLabels.length-1,savedHardwareIndex));
                 addSetting(page,values,"hardwareResolution","Аппаратный режим экрана",0,hardwareLabels.length-1,savedHardwareIndex,hardwareLabels);
                 TextView hardwareNote=new TextView(this);
