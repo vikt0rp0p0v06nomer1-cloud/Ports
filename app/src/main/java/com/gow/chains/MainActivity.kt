@@ -266,13 +266,14 @@ class MainActivity : Activity() {
 
     private fun showGameOptions(key: String, title: String) {
         val prefs = getSharedPreferences("gow_audio_video_" + key, MODE_PRIVATE)
-        val layoutPrefs = getSharedPreferences("psp_layout_" + key, MODE_PRIVATE)
+        val buttonPrefs = getSharedPreferences("gow_audio_video", MODE_PRIVATE)
+        val layoutPrefs = getSharedPreferences("psp_layout", MODE_PRIVATE)
         val root = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(18), dp(10), dp(18), dp(4))
         }
         val opacityLabel = android.widget.TextView(this).apply {
-            text = "Прозрачность кнопок: " + (prefs.getFloat("controls_opacity", .82f) * 100).toInt() + "%"
+            text = "Прозрачность кнопок: " + (buttonPrefs.getFloat("controls_opacity", .82f) * 100).toInt() + "%"
             textSize = 13f
         }
         root.addView(opacityLabel)
@@ -309,13 +310,13 @@ class MainActivity : Activity() {
             .setView(root)
             .setPositiveButton("СОХРАНИТЬ") { _, _ ->
                 prefs.edit()
-                    .putFloat("controls_opacity", (opacity.progress + 20) / 100f)
                     .putBoolean("introEnabled", intro.isChecked)
                     .putBoolean("stretch", stretch.isChecked)
                     .putBoolean("immersive", immersive.isChecked)
                     .putBoolean("showFps", fps.isChecked)
                     .apply()
-                layoutPrefs.edit().putBoolean("separate_game_layout", true).apply()
+                buttonPrefs.edit().putFloat("controls_opacity", (opacity.progress + 20) / 100f).apply()
+                layoutPrefs.edit().putBoolean("shared_game_layout", true).apply()
             }
             .setNegativeButton("ОТМЕНА", null)
             .show()
