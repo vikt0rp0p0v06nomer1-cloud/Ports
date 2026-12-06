@@ -201,6 +201,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private final String[] labels = {"ANALOG","↑","↓","←","→","L","R","△","○","×","□","START","SELECT"};
         private final String[] editorNames = {"АНАЛОГ","ВВЕРХ","ВНИЗ","ВЛЕВО","ВПРАВО","БЛОК","УКЛОН","СИЛЬНАЯ АТАКА","ЗАХВАТ","ПРЫЖОК","ОБЫЧНАЯ АТАКА","СТАРТ","ВЫБОР"};
         private int analogPointer = -1;
+        // Right-side swipe: hold L+R and steer the left analog stick by swipe direction.
+        private int evadeSwipePointer = -1;
+        private float evadeSwipeStartX, evadeSwipeStartY;
+        private boolean evadeChordHeld = false;
         private final Handler gestureHandler = new Handler(Looper.getMainLooper());
         private int gesturePointer = -1;
         private int gestureKey = -1;
@@ -543,6 +547,25 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,analogAxes,analogValues,2);
         }
         private void clearAnalog(){setAnalog(0,0);}
+        private void beginEvadeSwipe(int pointer,float x,float y) {
+            evadeSwipePointer=pointer; evadeSwipeStartX=x; evadeSwipeStartY=y;
+            key(KeyEvent.KEYCODE_BUTTON_L1,true); key(KeyEvent.KEYCODE_BUTTON_R1,true);
+            evadeChordHeld=true; setAnalog(0,0);
+        }
+        private void updateEvadeSwipe(float x,float y) {
+            float nx=(x-evadeSwipeStartX)/Math.max(dp(52),getWidth()*.17f);
+            float ny=(y-evadeSwipeStartY)/Math.max(dp(52),getHeight()*.22f);
+            float length=(float)Math.hypot(nx,ny);
+            if(length>1f){nx/=length;ny/=length;}
+            setAnalog(nx,ny);
+        }
+        private void endEvadeSwipe() {
+            if(evadeChordHeld) {
+                key(KeyEvent.KEYCODE_BUTTON_L1,false); key(KeyEvent.KEYCODE_BUTTON_R1,false);
+                evadeChordHeld=false;
+            }
+            evadeSwipePointer=-1; clearAnalog();
+        }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             int action=e.getActionMasked(), index=e.getActionIndex(), pid=e.getPointerId(index);
@@ -620,6 +643,13 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     gesturePointer=pid; gestureStartX=x; gestureStartY=y; gestureCurrentX=x; gestureCurrentY=y; gestureMaxDistance=0f; gestureKey=-1; clearCamera();
                     invalidate(); return true;
                 }
+                // On Chains of Olympus / Ghost of Sparta, a swipe that starts
+                // in an unused part of the right half performs L+R and steers
+                // the left stick. Physical on-screen action buttons keep priority.
+                if(!org.ppsspp.ppsspp.BuildConfig.IS_COD && x>=getWidth()*.56f && hit(x,y)<0 &&
+                   !inMenu(x,y) && !inStop(x,y) && !inFastForward(x,y)) {
+                    beginEvadeSwipe(pid,x,y); invalidate(); return true;
+                }
                 // Let PPSSPP's native Unthrottle touch control receive this touch.
                 if(inFastForward(x,y)) return false;
                 if(externalPadConnected) return false;
@@ -632,6 +662,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 invalidate(); return true;
             }
             if(action==MotionEvent.ACTION_MOVE) {
+                if(evadeSwipePointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==evadeSwipePointer) {
+                    updateEvadeSwipe(e.getX(i),e.getY(i));
+                }
                 if(gesturePointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==gesturePointer) {
                     updateSwipeAction(e.getX(i),e.getY(i)); invalidate();
                 }
@@ -644,6 +677,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL) {
                 if(action==MotionEvent.ACTION_CANCEL){releaseAll();return true;}
+                if(evadeSwipePointer==pid) {
+                    updateEvadeSwipe(e.getX(index),e.getY(index));
+                    endEvadeSwipe();
+                }
                 if(gesturePointer==pid) {
                     // Include the final pointer position; short fast swipes may
                     // produce no ACTION_MOVE before ACTION_UP.
@@ -660,6 +697,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         void releaseAll(){
             for(Integer b:held.values())button(b,false); held.clear();
             gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
+            endEvadeSwipe();
             gestureHandler.removeCallbacksAndMessages(null); clearCamera();
             analogPointer=-1; dynamicBaseX=-1f; dynamicBaseY=-1f; clearAnalog();
         }
