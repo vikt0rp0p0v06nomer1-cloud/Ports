@@ -19,12 +19,21 @@ android {
             dimension = "game"
             manifestPlaceholders["appLabel"] = "God of War: Chains of Olympus"
             buildConfigField("boolean", "IS_COD", "false")
+            buildConfigField("boolean", "IS_GHOST", "false")
         }
         create("cod") {
             dimension = "game"
             applicationId = "com.cod.roadstovictory"
             manifestPlaceholders["appLabel"] = "Call of Duty: Roads to Victory"
             buildConfigField("boolean", "IS_COD", "true")
+            buildConfigField("boolean", "IS_GHOST", "false")
+        }
+        create("gowGhost") {
+            dimension = "game"
+            applicationId = "com.gow.ghostofsparta"
+            manifestPlaceholders["appLabel"] = "God of War: Ghost of Sparta"
+            buildConfigField("boolean", "IS_COD", "false")
+            buildConfigField("boolean", "IS_GHOST", "true")
         }
     }
     buildTypes { release { isMinifyEnabled = false } }
