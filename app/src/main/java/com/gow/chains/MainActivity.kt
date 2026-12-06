@@ -65,7 +65,6 @@ class MainActivity : Activity() {
 
                 paint.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
                 paint.textSize = h * 0.038f
-                paint.letterSpacingCompat = 0f
                 canvas.drawText("PlayStation Portable", w * 0.5f, h * 0.565f, paint)
 
                 paint.textSize = h * 0.022f
