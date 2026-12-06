@@ -41,19 +41,20 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         // v5 throughput profile: adaptive frame pacing and a deeper GPU queue
         // help mid-range devices sustain speed under demanding scenes.
         android.content.SharedPreferences prefs=getSharedPreferences("gow_audio_video",MODE_PRIVATE);
-        if(!prefs.getBoolean("midrange_profile_v5",false)) {
+        if(!prefs.getBoolean("midrange_profile_v6",false)) {
             android.content.SharedPreferences.Editor e=prefs.edit();
-            e.putInt("resolution",1)       // PSP native 1x
+            // Adaptive skipping plus VSync and a short GPU queue improve frame pacing.
+            e.putInt("resolution",1)
              .putInt("anisotropy",0)
              .putInt("textureScale",0)
              .putInt("textureType",0)
              .putInt("msaa",0)
              .putInt("frameskip",0)
-             .putInt("buffer",2)
+             .putInt("buffer",1)
              .putInt("textureFilter",0)
-             .putInt("backend",1)          // Vulkan; PPSSPP can fall back if unavailable
+             .putInt("backend",1)
              .putBoolean("autoFrameskip",true)
-             .putBoolean("vsync",false)
+             .putBoolean("vsync",true)
              .putBoolean("highDepth",false)
              .putBoolean("deposterize",false)
              .putBoolean("smart2d",false)
@@ -62,7 +63,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
              .putBoolean("softwareSkinning",false)
              .putBoolean("mipmaps",false)
              .putBoolean("trueColor",true)
-             .putBoolean("midrange_profile_v4",true)
+             .putBoolean("midrange_profile_v5",true)
              .apply();
         }
         writeCustomSettings();
@@ -100,6 +101,30 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
+    // Block PPSSPP's native pause/stop shortcuts from controllers and Android Back.
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_L2 ||
+            code == KeyEvent.KEYCODE_BUTTON_MODE) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_L2 ||
+            keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return true;
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_L2 ||
+            keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return true;
+        return super.onKeyUp(keyCode, event);
+    }
+
+    @Override public void onBackPressed() {
+        // Intentionally consumed. Use the custom in-game menu instead.
+    }
+
     @Override public void onPause() { if (touchPad != null) touchPad.releaseAll(); super.onPause(); }
 
     @Override public void onCreate(android.os.Bundle state) {
@@ -925,7 +950,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             s=putIni(s,"Graphics","GPUBackend",String.valueOf(p.getInt("backend",0)==1?3:0));
             s=putIni(s,"Graphics","InflightFrames",String.valueOf(p.getInt("buffer",1)));
             s=putIni(s,"Graphics","AutoFrameSkip",p.getBoolean("autoFrameskip",false)?"True":"False");
-            s=putIni(s,"Graphics","VSyncInterval",p.getBoolean("vsync",false)?"True":"False");
+            s=putIni(s,"Graphics","VSyncInterval",p.getBoolean("vsync",true)?"1":"0");
             s=putIni(s,"Graphics","MipMap",p.getBoolean("mipmaps",true)?"True":"False");
             s=putIni(s,"Graphics","TexDeposterize",p.getBoolean("deposterize",false)?"True":"False");
             s=putIni(s,"Graphics","Smart2DTexFiltering",p.getBoolean("smart2d",false)?"True":"False");
