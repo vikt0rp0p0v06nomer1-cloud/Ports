@@ -37,6 +37,43 @@ class MainActivity : Activity() {
         }
     }
 
+    // The bundled MP4's mdat header can advertise a length slightly larger than
+    // the actual asset. Some Android MediaPlayer decoders reject that file outright.
+    private fun repairTruncatedMdat(file: java.io.File) {
+        try {
+            java.io.RandomAccessFile(file, "rw").use { raf ->
+                val total = raf.length()
+                var offset = 0L
+                while (offset + 8L <= total) {
+                    raf.seek(offset)
+                    val declared = raf.readInt().toLong() and 0xffffffffL
+                    val typeBytes = ByteArray(4)
+                    raf.readFully(typeBytes)
+                    val type = String(typeBytes, Charsets.US_ASCII)
+                    var header = 8L
+                    var atomSize = declared
+                    if (declared == 1L) {
+                        atomSize = raf.readLong()
+                        header = 16L
+                    }
+                    if (type == "mdat" && atomSize > total - offset) {
+                        val corrected = total - offset
+                        if (corrected >= header && corrected <= Int.MAX_VALUE.toLong()) {
+                            raf.seek(offset)
+                            raf.writeInt(corrected.toInt())
+                            android.util.Log.w("GameIntro", "Repaired MP4 mdat size: $atomSize -> $corrected")
+                        }
+                        return
+                    }
+                    if (atomSize == 0L || atomSize < header || atomSize > total - offset) return
+                    offset += atomSize
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("GameIntro", "Unable to validate bundled MP4 container", e)
+        }
+    }
+
     private fun playIntroThenContinue() {
         val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
         setContentView(root)
@@ -72,6 +109,7 @@ class MainActivity : Activity() {
                 continueOnce()
                 return
             }
+            repairTruncatedMdat(file)
 
             video.setOnPreparedListener { player ->
                 if (continued) return@setOnPreparedListener
