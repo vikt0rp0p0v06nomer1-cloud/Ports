@@ -57,12 +57,6 @@ class MainActivity : Activity() {
 
         val video = VideoView(this)
         video.setBackgroundColor(android.graphics.Color.BLACK)
-        // VideoView uses an internal SurfaceView. Put that surface above the
-        // activity's black content layer so the decoded frames are actually visible
-        // on devices whose compositor otherwise leaves the video surface black.
-        try {
-            (video.getChildAt(0) as? android.view.SurfaceView)?.setZOrderOnTop(true)
-        } catch (_: Exception) {}
         val root = FrameLayout(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             addView(video, FrameLayout.LayoutParams(
