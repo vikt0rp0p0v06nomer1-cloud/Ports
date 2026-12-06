@@ -30,7 +30,7 @@ class MainActivity : Activity() {
 
         // The bundled intro is shared by both launcher editions.
         val introEnabled = getSharedPreferences("gow_audio_video", MODE_PRIVATE)
-            .getBoolean("introEnabled", true)
+            .getBoolean("introEnabled", !org.ppsspp.ppsspp.BuildConfig.IS_COD)
         if (!introEnabled) {
             if (selectedGame != null) launchGame() else openFolderPicker()
         } else {
