@@ -61,8 +61,8 @@ class MainActivity : Activity() {
             resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
             setShutterBackgroundColor(android.graphics.Color.BLACK)
             setBackgroundColor(android.graphics.Color.BLACK)
-            // Media3 owns the TextureView lifecycle and surface attachment.
-            setSurfaceType(androidx.media3.ui.PlayerView.SURFACE_TYPE_TEXTURE_VIEW)
+            // Explicitly attach a TextureView instead of PlayerView's default SurfaceView.
+            setVideoTextureView(android.view.TextureView(this@MainActivity))
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
