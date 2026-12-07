@@ -447,6 +447,34 @@ jobs:
           cs = catalog.read_text()
           cs = cs.replace("fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category)", "fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category).filterNot { it.advanced }", 1)
           catalog.write_text(cs)
+          cs = cs.replace(
+              "fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category).filterNot { it.advanced }",
+              "fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category).filterNot { it.advanced }.let { if (category == SettingsCategory.Controls) it.take(1) else it }",
+              1,
+          )
+          catalog.write_text(cs)
+
+          # Ametrine's dynamic emulator theme is replaced with a fixed God of War palette.
+          theme = Path("app/src/main/java/com/kira3/ametrine/ui/theme/Theme.kt")
+          th = theme.read_text()
+          th = th.replace("import androidx.compose.ui.platform.LocalContext", "import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.ui.graphics.Color", 1)
+          start_theme = th.index("    val colorScheme = when {")
+          end_theme = th.index("\n    MaterialExpressiveTheme(", start_theme)
+          theme_block = """    val colorScheme = darkColorScheme(
+              primary = Color(0xFFFFC477),
+              onPrimary = Color(0xFF24140D),
+              secondary = Color(0xFFA83232),
+              onSecondary = Color(0xFFFFF3E5),
+              tertiary = Color(0xFFD0A36B),
+              background = Color(0xFF09090B),
+              surface = Color(0xFF171312),
+              surfaceVariant = Color(0xFF2A211D),
+              onSurface = Color(0xFFF0E5D4),
+              onSurfaceVariant = Color(0xFFB9A997),
+              outline = Color(0xFF75553A),
+          )"""
+          th = th[:start_theme] + theme_block + th[end_theme:]
+          theme.write_text(th)
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
