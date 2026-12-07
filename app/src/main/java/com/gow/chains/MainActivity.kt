@@ -272,6 +272,33 @@ class MainActivity : Activity() {
 
     private var collectionGame = "chains"
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+    private fun ensureArtAssets(): java.io.File {
+        val directory = java.io.File(cacheDir, "gow_art")
+        val marker = java.io.File(directory, ".ready")
+        if (marker.isFile) return directory
+        directory.mkdirs()
+        assets.open("gow_art.zip").use { raw ->
+            java.util.zip.ZipInputStream(raw).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    val output = java.io.File(directory, entry.name)
+                    val canonicalRoot = directory.canonicalPath + java.io.File.separator
+                    if (!output.canonicalPath.startsWith(canonicalRoot)) {
+                        throw SecurityException("Invalid bundled asset path")
+                    }
+                    if (entry.isDirectory) output.mkdirs() else {
+                        output.parentFile?.mkdirs()
+                        java.io.FileOutputStream(output).use { stream -> zip.copyTo(stream) }
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+        }
+        marker.writeText("ok")
+        return directory
+    }
+
     private fun initLauncherTapSound() {
         try {
             val attributes = android.media.AudioAttributes.Builder()
@@ -286,13 +313,8 @@ class MainActivity : Activity() {
             pool.setOnLoadCompleteListener { _, sampleId, status ->
                 if (sampleId == launcherTapSoundId && status == 0) launcherTapLoaded = true
             }
-            val tapFile = java.io.File(cacheDir, "Vibor.mp3")
-            if (!tapFile.isFile || tapFile.length() < 1024L) {
-                assets.open("Vibor.mp3").use { input ->
-                    java.io.FileOutputStream(tapFile).use { output -> input.copyTo(output) }
-                }
-            }
-            if (tapFile.isFile && tapFile.length() >= 1024L) {
+            val tapFile = java.io.File(ensureArtAssets(), "Vibor.ogg")
+            if (tapFile.isFile && tapFile.length() >= 512L) {
                 launcherTapSoundId = pool.load(tapFile.absolutePath, 1)
             }
         } catch (_: Exception) {
@@ -312,8 +334,8 @@ class MainActivity : Activity() {
         // Do not silently drop taps while SoundPool is still decoding the MP3.
         // MediaPlayer is the reliable fallback and releases itself after playback.
         try {
-            val tapFile = java.io.File(cacheDir, "Vibor.mp3")
-            if (!tapFile.isFile || tapFile.length() < 1024L) return
+            val tapFile = java.io.File(ensureArtAssets(), "Vibor.ogg")
+            if (!tapFile.isFile || tapFile.length() < 512L) return
             android.media.MediaPlayer().apply {
                 setAudioAttributes(android.media.AudioAttributes.Builder()
                     .setUsage(android.media.AudioAttributes.USAGE_GAME)
@@ -336,9 +358,9 @@ class MainActivity : Activity() {
     }
     private fun artworkView(assetName: String): android.widget.ImageView {
         val bitmap = artworkCache[assetName] ?: run {
-            val decoded = assets.open(assetName).use { input ->
-                android.graphics.BitmapFactory.decodeStream(input)
-            } ?: throw IllegalStateException("Missing launcher artwork: $assetName")
+            val imageFile = java.io.File(ensureArtAssets(), assetName)
+            val decoded = android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath)
+                ?: throw IllegalStateException("Missing launcher artwork: $assetName")
             artworkCache[assetName] = decoded
             decoded
         }
