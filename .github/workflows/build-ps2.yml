@@ -244,13 +244,13 @@ jobs:
               1,
           )
           old_button = """            if (control.round) {
-                  drawCircle(fill, b.width / 2, b.center)
-                  drawCircle(Outline, b.width / 2, b.center, style = stroke)
-              } else {
-                  val corner = CornerRadius(b.height / 2)
-                  drawRoundRect(fill, b.topLeft, b.size, corner)
-                  drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
-              }"""
+                drawCircle(fill, b.width / 2, b.center)
+                drawCircle(Outline, b.width / 2, b.center, style = stroke)
+            } else {
+                val corner = CornerRadius(b.height / 2)
+                drawRoundRect(fill, b.topLeft, b.size, corner)
+                drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
+            }"""
           new_button = """            if (control.round) {
                   val radius = b.width / 2f
                   drawCircle(Color(0xFF08090B), radius, b.center)
@@ -268,10 +268,10 @@ jobs:
               raise SystemExit("Could not locate touch button drawing block")
           p = p.replace(old_button, new_button, 1)
           old_stick = """            drawCircle(Fill, control.radius, control.center)
-              drawCircle(Outline, control.radius, control.center, style = stroke)
-              val knob = control.center + value * (control.radius - knobRadius)
-              drawCircle(if (value != Offset.Zero) FillPressed else Fill, knobRadius, knob)
-              drawCircle(Outline, knobRadius, knob, style = stroke)"""
+            drawCircle(Outline, control.radius, control.center, style = stroke)
+            val knob = control.center + value * (control.radius - knobRadius)
+            drawCircle(if (value != Offset.Zero) FillPressed else Fill, knobRadius, knob)
+            drawCircle(Outline, knobRadius, knob, style = stroke)"""
           new_stick = """            drawCircle(Color(0xFF08090B), control.radius, control.center)
               drawCircle(Color(0xFF292725), control.radius * 0.88f, control.center)
               drawCircle(Outline, control.radius * 0.96f, control.center, style = stroke)
