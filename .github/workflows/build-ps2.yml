@@ -1149,6 +1149,38 @@ jobs:
               q = q[:close_pos] + nav + q[close_pos:]
           if "import androidx.compose.material3.TextButton" not in q:
               q = q.replace("import androidx.compose.material3.Button", "import androidx.compose.material3.Button" + chr(10) + "import androidx.compose.material3.TextButton", 1)
+          # PSP-style horizontal game carousel with cover-like cinematic panels.
+          for line in [
+              "import androidx.compose.foundation.horizontalScroll",
+              "import androidx.compose.foundation.layout.width",
+          ]:
+              if line not in q:
+                  q = q.replace("import androidx.compose.foundation.ExperimentalFoundationApi", line + "\\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
+          card_pattern = r"(?ms)^([ ]*)games\\.forEachIndexed \\{ index, game ->\\n.*?^\\1\\}\\n(?=[ ]*OutlinedButton\\(onClick = onPickGameFolder)"
+          match = re.search(card_pattern, q)
+          if not match:
+              raise SystemExit("Could not locate the game list for the PSP-style horizontal carousel")
+          ind = match.group(1)
+          carousel = (
+              ind + 'Text("SELECT YOUR GAME", color = Color(0xFFC9BBAA), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)\\n' +
+              ind + "Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {\\n" +
+              ind + "    games.forEachIndexed { index, game ->\\n" +
+              ind + "        Card(modifier = Modifier.width(260.dp).padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = if (index % 2 == 0) Color(0xFF35231D) else Color(0xFF241713)), shape = RoundedCornerShape(10.dp)) {\\n" +
+              ind + "            Column(Modifier.fillMaxWidth()) {\\n" +
+              ind + "                Box(Modifier.fillMaxWidth().height(142.dp).background(Brush.linearGradient(listOf(Color(0xFF08090B), Color(0xFF632B22), Color(0xFF1B1110))), RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)), contentAlignment = Alignment.Center) {\\n" +
+              ind + "                    Text(game.title.uppercase(), color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))\\n" +
+              ind + "                }\\n" +
+              ind + "                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {\\n" +
+              ind + '                    Text("GOD OF WAR", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\\n' +
+              ind + "                    Text(game.details(), color = Color(0xFFCDB9A4), style = MaterialTheme.typography.bodySmall)\\n" +
+              ind + '                    Button(onClick = { onGameClick(game) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("ИГРАТЬ") }\\n' +
+              ind + "                }\\n" +
+              ind + "            }\\n" +
+              ind + "        }\\n" +
+              ind + "    }\\n" +
+              ind + "}"
+          )
+          q = q[:match.start()] + carousel + q[match.end():]
           library.write_text(q)
 
           # Allow Android 11+ to discover the installed PSP port package.
