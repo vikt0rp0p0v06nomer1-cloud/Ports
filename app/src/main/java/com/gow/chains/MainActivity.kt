@@ -151,14 +151,41 @@ class MainActivity : Activity() {
         top.addView(icon("⚙"){showCollectionOptions()},android.widget.LinearLayout.LayoutParams(dp(42),dp(42)).apply{leftMargin=dp(8)})
         top.addView(icon("➤"){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/portistarihigr")))}catch(_:Exception){}},android.widget.LinearLayout.LayoutParams(dp(42),dp(42)).apply{leftMargin=dp(8)})
         root.addView(top)
-        root.addView(android.widget.TextView(this).apply{text="SELECT YOUR GAME";textSize=10f;letterSpacing=.24f;setTextColor(0xffaeb6bb.toInt());setPadding(dp(2),dp(8),0,dp(5))})
+        val hero = android.widget.LinearLayout(this).apply { orientation=android.widget.LinearLayout.VERTICAL; setPadding(dp(2),dp(8),0,dp(8)) }
+        hero.addView(android.widget.TextView(this).apply {
+            text="THE GODS WILL FALL"; textSize=10f; letterSpacing=.30f
+            setTextColor(0xffc45a50.toInt()); typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)
+        })
+        hero.addView(android.widget.TextView(this).apply {
+            text="GOD OF WAR"; textSize=31f; letterSpacing=.055f
+            setTextColor(0xfff0eeee.toInt()); typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD)
+            setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),0xff000000.toInt())
+        })
+        hero.addView(android.widget.TextView(this).apply {
+            text="PLAY THE LEGEND  /  PSP COLLECTION"; textSize=9f; letterSpacing=.18f
+            setTextColor(0xffaab0b3.toInt())
+        })
+        hero.addView(android.view.View(this).apply {
+            background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(0xffa53a32.toInt(),0x668e3430,0x008e3430))
+        },android.widget.LinearLayout.LayoutParams(dp(210),dp(2)).apply{topMargin=dp(8)})
+        root.addView(hero)
+        root.addView(android.widget.TextView(this).apply{text="SELECT YOUR GAME";textSize=10f;letterSpacing=.24f;setTextColor(0xffc2c7c9.toInt());setPadding(dp(2),dp(2),0,dp(7))})
         val scroll=android.widget.HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER}
         val row=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.HORIZONTAL}
         scroll.addView(row,android.widget.HorizontalScrollView.LayoutParams(-2,-1));root.addView(scroll,android.widget.LinearLayout.LayoutParams(-1,0,1f))
         fun bg(ok:Boolean)=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,if(ok)intArrayOf(0xff55595b.toInt(),0xff1b2023.toInt(),0xff090b0d.toInt()) else intArrayOf(0xff373b3d.toInt(),0xff24282a.toInt(),0xff171a1c.toInt())).apply{cornerRadius=dp(3).toFloat();setStroke(dp(1),if(ok)0xffaab4ba.toInt() else 0xff596166.toInt())}
         fun addGame(key:String,label:String){
             val uri=saved.getString("uri_"+key,null);val ok=!uri.isNullOrBlank() && runCatching { DocumentFile.fromSingleUri(this, Uri.parse(uri))?.exists() == true }.getOrDefault(false)
-            val card=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(13),dp(12),dp(13),dp(12));background=bg(ok);alpha=if(ok)1f else .62f}
+            val card=android.widget.LinearLayout(this).apply{
+                orientation=android.widget.LinearLayout.VERTICAL
+                setPadding(dp(9),dp(9),dp(9),dp(9))
+                background=android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    if(ok) intArrayOf(0xff292b2d.toInt(),0xff111315.toInt()) else intArrayOf(0xff292b2d.toInt(),0xff17191b.toInt())
+                ).apply { cornerRadius=dp(3).toFloat(); setStroke(dp(1),if(ok)0xffb34b40.toInt() else 0xff555b5e.toInt()) }
+                alpha=if(ok)1f else .68f
+                elevation=dp(5).toFloat()
+            }
             row.addView(card,android.widget.LinearLayout.LayoutParams(dp(248),-1).apply{rightMargin=dp(12)})
             val art=android.widget.FrameLayout(this).apply{clipToOutline=true;background=android.graphics.drawable.GradientDrawable().apply{cornerRadius=dp(2).toFloat()}}
             card.addView(art,android.widget.LinearLayout.LayoutParams(-1,0,1f))
