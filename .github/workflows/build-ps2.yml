@@ -917,13 +917,7 @@ jobs:
                       if (fingers.remove(id) != null) change.consume()
                   }"""
           new_up = """                !change.pressed -> {
-                      val ended = fingers.remove(id)
-                      if (ended is Finger.OnCameraZone && !ended.moved) {
-                          sink.onButton(PadButton.Circle, true)
-                          sink.onButton(PadButton.Circle, false)
-                          onPress()
-                      }
-                      if (ended != null) change.consume()
+                      if (fingers.remove(id) != null) change.consume()
                   }"""
           if old_up not in p: raise SystemExit("Touch tracker release branch changed")
           p = p.replace(old_up, new_up, 1)
@@ -947,7 +941,7 @@ jobs:
           p = p.replace(old_move, new_move, 1)
           p = p.replace(
               "is Finger.OnStick, is Finger.OnFloatingStick -> Unit",
-              "is Finger.OnStick, is Finger.OnFloatingStick, is Finger.OnCameraZone -> Unit",
+              "is Finger.OnStick, is Finger.OnFloatingStick -> Unit\\n                is Finger.OnCameraZone -> if (!finger.moved) add(PadButton.Circle)",
               1,
           )
           old_value = """            val value = floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {
