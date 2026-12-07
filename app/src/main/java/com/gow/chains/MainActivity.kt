@@ -91,6 +91,61 @@ class MainActivity : Activity() {
     // TextureView rendering + decoder fallback + aspect-aware scaling avoid the
     // black SurfaceView/VideoView output seen on some Android device decoders.
     private fun playIntroThenContinue() {
+        val prefsName = if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) "gow_audio_video_" + collectionGame else "gow_audio_video"
+        val enabled = getSharedPreferences(prefsName, MODE_PRIVATE)
+            .getBoolean("preLaunchSplashEnabled", true)
+        if (enabled) {
+            showLaunchBackdrop()
+        } else {
+            playIntroVideoThenContinue()
+        }
+    }
+
+    private fun showLaunchBackdrop() {
+        val key = collectionGame
+        val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+        root.addView(CinematicArtView(this, key, true), FrameLayout.LayoutParams(-1, -1))
+        root.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x9905080b.toInt(), 0x00101010, 0xcc050607.toInt())
+            )
+        }, FrameLayout.LayoutParams(-1, -1))
+        val info = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(26), dp(22), dp(26), dp(24))
+        }
+        info.addView(android.widget.TextView(this).apply {
+            text = "GOD OF WAR  /  PSP COLLECTION"
+            textSize = 11f; letterSpacing = .22f
+            setTextColor(0xffd7a17a.toInt())
+        })
+        info.addView(android.widget.TextView(this).apply {
+            text = if (key == "ghost") "GHOST OF SPARTA" else "CHAINS OF OLYMPUS"
+            textSize = 30f; letterSpacing = .04f
+            setTextColor(0xfff3eee8.toInt())
+            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+            setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), android.graphics.Color.BLACK)
+        })
+        info.addView(android.widget.TextView(this).apply {
+            text = "PREPARING YOUR JOURNEY"
+            textSize = 10f; letterSpacing = .18f
+            setTextColor(0xffd1d5d7.toInt()); setPadding(0, dp(8), 0, 0)
+        })
+        root.addView(info, FrameLayout.LayoutParams(-1, -2, android.view.Gravity.TOP))
+        val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(0xffb7473d.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66888888)
+        }
+        root.addView(progress, FrameLayout.LayoutParams(-1, dp(3), android.view.Gravity.BOTTOM))
+        setContentView(root)
+        progress.animate().alpha(1f).setDuration(250).start()
+        progress.postDelayed({ progress.progress = 100 }, 3500)
+        root.postDelayed({ playIntroVideoThenContinue() }, 4000L)
+    }
+
+    private fun playIntroVideoThenContinue() {
         val introFile = java.io.File(cacheDir, "psp_intro.mp4")
         try {
             // Keep the bundled video in cache between launches. Re-copy only if
@@ -312,6 +367,12 @@ class MainActivity : Activity() {
         fun addGame(key:String,label:String){
             val uri=saved.getString("uri_"+key,null);val ok=!uri.isNullOrBlank() && runCatching { DocumentFile.fromSingleUri(this, Uri.parse(uri))?.exists() == true }.getOrDefault(false)
             val card=android.widget.LinearLayout(this).apply{
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setOnFocusChangeListener { view, focused ->
+                    view.animate().scaleX(if (focused) 1.025f else 1f)
+                        .scaleY(if (focused) 1.025f else 1f).setDuration(140).start()
+                }
                 orientation=android.widget.LinearLayout.VERTICAL
                 setPadding(dp(9),dp(9),dp(9),dp(9))
                 background=android.graphics.drawable.GradientDrawable(
@@ -398,6 +459,7 @@ class MainActivity : Activity() {
             return check
         }
         val intro = toggle("Видеозаставка перед игрой", "introEnabled", true)
+        val launchBackdrop = toggle("Фоновая заставка перед логотипом PSP (4 секунды)", "preLaunchSplashEnabled", true)
         val stretch = toggle("Заполнять весь экран", "stretch", true)
         val immersive = toggle("Скрывать системные панели", "immersive", true)
         val fps = toggle("Показывать FPS", "showFps", false)
