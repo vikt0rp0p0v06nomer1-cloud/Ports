@@ -934,6 +934,9 @@ jobs:
           emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
           e = emu.read_text()
           imports = [
+              "import android.hardware.input.InputManager",
+              "import android.os.Handler",
+              "import android.os.Looper",
               "import androidx.compose.runtime.Composable",
               "import androidx.compose.runtime.remember",
               "import androidx.compose.ui.Alignment",
@@ -952,7 +955,36 @@ jobs:
           for line in imports:
               if line not in e:
                   e = e.replace("import androidx.compose.foundation.layout.Box\n", "import androidx.compose.foundation.layout.Box\n"+line+"\n", 1)
-          e = e.replace("private var menuOpen by mutableStateOf(false)", "private var menuOpen by mutableStateOf(false)\n    private var gowSettingsOpen by mutableStateOf(false)", 1)
+          e = e.replace(
+              "private var menuOpen by mutableStateOf(false)",
+              """private var menuOpen by mutableStateOf(false)
+              private var gowSettingsOpen by mutableStateOf(false)
+              private val inputDeviceListener = object : InputManager.InputDeviceListener {
+                  override fun onInputDeviceAdded(deviceId: Int) = updateTouchPadForControllers()
+                  override fun onInputDeviceChanged(deviceId: Int) = updateTouchPadForControllers()
+                  override fun onInputDeviceRemoved(deviceId: Int) = updateTouchPadForControllers()
+              }""",
+              1,
+          )
+          e = e.replace(
+              "    private fun isControllerConnected(): Boolean =",
+              """    private fun updateTouchPadForControllers() {
+                  touchPadVisible = !isControllerConnected()
+              }
+
+              private fun isControllerConnected(): Boolean =""",
+              1,
+          )
+          e = e.replace(
+              "        touchPadVisible = !isControllerConnected()",
+              "        touchPadVisible = !isControllerConnected()\n        getSystemService(InputManager::class.java)?.registerInputDeviceListener(inputDeviceListener, Handler(Looper.getMainLooper()))",
+              1,
+          )
+          e = e.replace(
+              "    override fun onDestroy() {",
+              "    override fun onDestroy() {\n        getSystemService(InputManager::class.java)?.unregisterInputDeviceListener(inputDeviceListener)",
+              1,
+          )
           e = e.replace("                menuOpen -> if (!stateBusy) closeMenu()", "                gowSettingsOpen -> gowSettingsOpen = false\n                menuOpen -> if (!stateBusy) closeMenu()", 1)
           e = e.replace("core.hasActiveVm -> exit()", "core.hasActiveVm -> openMenu()", 1)
 
