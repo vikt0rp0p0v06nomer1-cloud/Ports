@@ -17,9 +17,13 @@ class MainActivity : Activity() {
     private val pickFolder = 42
     private var selectedGame: Uri? = null
     private var launchStarted = false
+    private var launcherTapPool: android.media.SoundPool? = null
+    private var launcherTapSoundId: Int = 0
+    private var launcherTapLoaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initLauncherTapSound()
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.decorView.systemUiVisibility =
             (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
@@ -138,9 +142,41 @@ class MainActivity : Activity() {
 
     private var collectionGame = "chains"
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+    private fun initLauncherTapSound() {
+        try {
+            val attributes = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val pool = android.media.SoundPool.Builder()
+                .setMaxStreams(4)
+                .setAudioAttributes(attributes)
+                .build()
+            launcherTapPool = pool
+            pool.setOnLoadCompleteListener { _, sampleId, status ->
+                if (sampleId == launcherTapSoundId && status == 0) launcherTapLoaded = true
+            }
+            assets.openFd("Vibor.mp3").use { descriptor ->
+                launcherTapSoundId = pool.load(descriptor, 1)
+            }
+        } catch (_: Exception) {
+            launcherTapLoaded = false
+        }
+    }
+
     private fun playLauncherTap() {
-        // Launcher-only feedback; gameplay rendering and audio are untouched.
-        window.decorView.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+        // The supplied Vibor.mp3 is played only by launcher controls, never by gameplay.
+        val pool = launcherTapPool
+        if (pool != null && launcherTapLoaded && launcherTapSoundId != 0) {
+            pool.play(launcherTapSoundId, 0.85f, 0.85f, 1, 0, 1f)
+        }
+    }
+
+    override fun onDestroy() {
+        launcherTapPool?.release()
+        launcherTapPool = null
+        launcherTapLoaded = false
+        super.onDestroy()
     }
     private fun showCollectionLauncher() {
         val saved=getSharedPreferences("game",MODE_PRIVATE)
