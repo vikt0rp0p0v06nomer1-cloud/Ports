@@ -1,3 +1,50 @@
+
+import java.net.URL
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+// Fetch the four licensed game-reference images during CI packaging.
+// They are bundled into the APK; the installed launcher works offline.
+val prepareGodOfWarArtwork by tasks.registering {
+    val assetsDir = layout.projectDirectory.dir("src/main/assets")
+    outputs.file(assetsDir.file("gow_art.zip"))
+    doLast {
+        val outDir = assetsDir.asFile
+        outDir.mkdirs()
+        val images = linkedMapOf(
+            "gow_ghost_cover.webp" to "https://i.ebayimg.com/images/g/mcUAAeSwLmtpXlPN/s-l1600.jpg",
+            "gow_chains_cover.webp" to "https://cdn11.bigcommerce.com/s-ymgqt/images/stencil/1280x1280/products/31457/35341/God_of_War_Chains__16868__16830.1712261763.jpg?c=2",
+            "gow_ghost_gameplay.webp" to "https://www.hookedgamers.com/images/1680/god_of_war_ghost_of_sparta/screenshot_psp_god_of_war_ghost_of_sparta026.jpg",
+            "gow_chains_gameplay.webp" to "https://imagenes.20minutos.es/files/image_1920_1080/uploads/imagenes/2008/03/26/785389a.jpg"
+        )
+        val temp = java.io.File(buildDir, "gow-artwork-download").apply { mkdirs() }
+        val downloaded = linkedMapOf<String, java.io.File>()
+        images.forEach { (name, address) ->
+            val target = java.io.File(temp, name)
+            if (!target.isFile || target.length() < 2048L) {
+                URL(address).openConnection().apply {
+                    connectTimeout = 20000
+                    readTimeout = 30000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 AndroidLauncherBuild/1.0")
+                }.getInputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+            }
+            check(target.length() >= 2048L) { "Artwork download failed or empty: $name" }
+            downloaded[name] = target
+        }
+        val archive = assetsDir.file("gow_art.zip").asFile
+        ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+            downloaded.forEach { (name, file) ->
+                zip.putNextEntry(ZipEntry(name))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+}
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(prepareGodOfWarArtwork)
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
