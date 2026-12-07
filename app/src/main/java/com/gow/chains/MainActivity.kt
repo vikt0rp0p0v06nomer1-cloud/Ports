@@ -282,7 +282,12 @@ class MainActivity : Activity() {
         val controlNames = arrayOf("Аналоговый стик","D-pad ↑","D-pad ↓","D-pad ←","D-pad →","L — блок","R — уклон","△ — сильная атака","○ — захват","× — прыжок","□ — обычная атака","START","SELECT")
         val controlChecks = controlNames.mapIndexed { index, label ->
             android.widget.CheckBox(this).apply {
-                text = label; isChecked = buttonPrefs.getBoolean("show_control_" + index, true)
+                text = label
+                isChecked = buttonPrefs.getBoolean("show_control_" + index, true)
+                setTextColor(0xffe0e3e4.toInt())
+                textSize = 12f
+                buttonTintList = android.content.res.ColorStateList.valueOf(0xffb94a40.toInt())
+                setPadding(dp(3),dp(2),dp(3),dp(2))
                 root.addView(this)
             }
         }
@@ -301,12 +306,27 @@ class MainActivity : Activity() {
         val highDepth = toggle("Высокая точность глубины цвета", "highDepth", false)
         val hardwareTransform = toggle("Аппаратное преобразование вершин", "hardwareTransform", true)
         val softwareSkinning = toggle("Программная обработка скелетной анимации", "softwareSkinning", false)
-        val resolutionLabel = android.widget.TextView(this).apply { text = "Разрешение рендеринга"; textSize = 12f }
+        val resolutionLabel = android.widget.TextView(this).apply {
+            text = "Разрешение рендеринга: " + prefs.getInt("resolution", 1).coerceIn(1,5) + "×"
+            textSize = 12f; setTextColor(0xffe0e3e4.toInt()); setPadding(0,dp(8),0,0)
+        }
         root.addView(resolutionLabel)
-        val resolution = android.widget.SeekBar(this).apply { max = 3; progress = prefs.getInt("resolution", 1).coerceIn(0,3) }
+        val resolution = android.widget.SeekBar(this).apply {
+            max = 4
+            progress = (prefs.getInt("resolution", 1).coerceIn(1,5) - 1)
+            progressTintList = android.content.res.ColorStateList.valueOf(0xffb94a40.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xffd7dadd.toInt())
+        }
+        resolution.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: android.widget.SeekBar, value: Int, fromUser: Boolean) {
+                resolutionLabel.text = "Разрешение рендеринга: ${value + 1}×"
+            }
+            override fun onStartTrackingTouch(seek: android.widget.SeekBar) {}
+            override fun onStopTrackingTouch(seek: android.widget.SeekBar) {}
+        })
         root.addView(resolution)
         val note = android.widget.TextView(this).apply {
-            text = "Раскладка кнопок, их размер и расположение редактируются во время игры через кнопку «МЕНЮ». Раскладка и прозрачность кнопок общие для обеих частей; остальные параметры сохраняются отдельно."
+            text = "Изменения графики применяются при следующем запуске игры. Раскладка кнопок, их размер и расположение редактируются во время игры через кнопку «МЕНЮ». Раскладка и прозрачность кнопок общие для обеих частей; остальные параметры сохраняются отдельно."
             textSize = 11f; setTextColor(0xff777777.toInt()); setPadding(0,dp(8),0,0)
         }
         root.addView(note)
@@ -329,7 +349,7 @@ class MainActivity : Activity() {
                     .putBoolean("highDepth", highDepth.isChecked)
                     .putBoolean("hardwareTransform", hardwareTransform.isChecked)
                     .putBoolean("softwareSkinning", softwareSkinning.isChecked)
-                    .putInt("resolution", resolution.progress)
+                    .putInt("resolution", resolution.progress + 1)
                     .putBoolean("midrange_profile_v6", true)
                     .apply()
                 val controlEdit = buttonPrefs.edit().putFloat("controls_opacity", (opacity.progress + 20) / 100f).putBoolean("hide_lr_buttons", hideLR.isChecked)
