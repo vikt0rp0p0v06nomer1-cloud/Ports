@@ -356,32 +356,30 @@ class MainActivity : Activity() {
         launcherTapLoaded = false
         super.onDestroy()
     }
-    private fun artworkView(assetName: String): android.widget.ImageView {
-        val bitmap = artworkCache[assetName] ?: run {
-            val decoded = try {
+    private fun artworkView(assetName: String): View {
+        return try {
+            val bitmap = artworkCache[assetName] ?: run {
                 val imageFile = java.io.File(ensureArtAssets(), assetName)
-                android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath)
-            } catch (_: Exception) { null }
-            val safeBitmap = decoded ?: android.graphics.Bitmap.createBitmap(
-                2, 2, android.graphics.Bitmap.Config.ARGB_8888
-            ).apply {
-                eraseColor(if (assetName.contains("ghost")) 0xff344653.toInt() else 0xff56351f.toInt())
+                val decoded = android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath)
+                    ?: throw IllegalStateException("Missing launcher artwork: $assetName")
+                artworkCache[assetName] = decoded
+                decoded
             }
-            artworkCache[assetName] = safeBitmap
-            safeBitmap
-        }
-        return android.widget.ImageView(this).apply {
-            setImageBitmap(bitmap)
-            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-            adjustViewBounds = false
-            contentDescription = null
+            android.widget.ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                adjustViewBounds = false
+                contentDescription = null
+            }
+        } catch (_: Exception) {
+            CinematicArtView(this, if (assetName.contains("ghost")) "ghost" else "chains", true)
         }
     }
 
-    private fun coverArtwork(key: String): android.widget.ImageView =
+    private fun coverArtwork(key: String): View =
         artworkView(if (key == "ghost") "gow_ghost_cover.webp" else "gow_chains_cover.webp")
 
-    private fun gameplayArtwork(key: String): android.widget.ImageView =
+    private fun gameplayArtwork(key: String): View =
         artworkView(if (key == "ghost") "gow_ghost_gameplay.webp" else "gow_chains_gameplay.webp")
 
     private fun showCollectionLauncher() {
