@@ -38,6 +38,9 @@ val prepareGodOfWarArtwork by tasks.registering {
                 }
             }
             check(target.length() >= 2048L) { "Artwork download failed or empty: $name" }
+            check(javax.imageio.ImageIO.read(target) != null) {
+                "Artwork is not a decodable image (server may have returned an HTML error page): $name"
+            }
             downloaded[name] = target
         }
         val archive = assetsDir.file("gow_art.zip").asFile
