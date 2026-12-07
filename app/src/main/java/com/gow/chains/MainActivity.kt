@@ -465,7 +465,7 @@ class MainActivity : Activity() {
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                     if(ok) intArrayOf(0xff292b2d.toInt(),0xff111315.toInt()) else intArrayOf(0xff292b2d.toInt(),0xff17191b.toInt())
                 ).apply { cornerRadius=dp(3).toFloat(); setStroke(dp(1),if(ok)0xffb34b40.toInt() else 0xff555b5e.toInt()) }
-                alpha=if(ok)1f else .68f
+                alpha=1f
                 elevation=dp(5).toFloat()
             }
             row.addView(card,android.widget.LinearLayout.LayoutParams(dp(248),-1).apply{rightMargin=dp(12)})
