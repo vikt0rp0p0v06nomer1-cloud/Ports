@@ -269,30 +269,31 @@ class MainActivity : Activity() {
     }
 
     private fun playLauncherTap() {
-        // Debounce explicit click listeners against the central touch dispatcher.
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastLauncherTapAt < 85L) return
         lastLauncherTapAt = now
         val pool = launcherTapPool
         if (pool != null && launcherTapLoaded && launcherTapSoundId != 0) {
             val stream = pool.play(launcherTapSoundId, 1f, 1f, 1, 0, 1f)
-            if (stream == 0) {
-                // SoundPool can reject a stream while decoding or under transient load.
-                try {
-                    val tapFile = java.io.File(cacheDir, "Vibor.mp3")
-                    if (tapFile.isFile) android.media.MediaPlayer().apply {
-                        setAudioAttributes(android.media.AudioAttributes.Builder()
-                            .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                        setDataSource(tapFile.absolutePath)
-                        setOnCompletionListener { it.release() }
-                        setOnErrorListener { player, _, _ -> player.release(); true }
-                        prepare()
-                        start()
-                    }
-                } catch (_: Exception) {}
-            }
+            if (stream != 0) return
         }
+        // Do not silently drop taps while SoundPool is still decoding the MP3.
+        // MediaPlayer is the reliable fallback and releases itself after playback.
+        try {
+            val tapFile = java.io.File(cacheDir, "Vibor.mp3")
+            if (!tapFile.isFile || tapFile.length() < 1024L) return
+            android.media.MediaPlayer().apply {
+                setAudioAttributes(android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+                setDataSource(tapFile.absolutePath)
+                setOnCompletionListener { it.release() }
+                setOnErrorListener { player, _, _ -> player.release(); true }
+                prepare()
+                start()
+            }
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
