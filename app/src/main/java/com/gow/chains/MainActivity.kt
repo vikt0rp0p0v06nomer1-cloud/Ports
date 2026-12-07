@@ -325,14 +325,63 @@ class MainActivity : Activity() {
             override fun onStopTrackingTouch(seek: android.widget.SeekBar) {}
         })
         root.addView(resolution)
+        // Extended PPSSPP graphics profile. These values are consumed by GameActivity
+        // and written into the native PPSSPP INI on the next game start.
+        val graphicsValues = linkedMapOf<String, Int>()
+        fun graphicsChoice(keyName: String, label: String, maxValue: Int, labels: Array<String>, fallback: Int) {
+            val initial = prefs.getInt(keyName, fallback).coerceIn(0, maxValue)
+            val valueLabel = android.widget.TextView(this).apply {
+                text = "$label: ${labels[initial]}"
+                textSize = 12f; setTextColor(0xffe0e3e4.toInt())
+                setPadding(0, dp(7), 0, dp(1))
+            }
+            root.addView(valueLabel)
+            val bar = android.widget.SeekBar(this).apply {
+                max = maxValue; progress = initial
+                progressTintList = android.content.res.ColorStateList.valueOf(0xffb94a40.toInt())
+                thumbTintList = android.content.res.ColorStateList.valueOf(0xffd7dadd.toInt())
+            }
+            bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seek: android.widget.SeekBar, value: Int, fromUser: Boolean) {
+                    valueLabel.text = "$label: ${labels[value]}"
+                    graphicsValues[keyName] = value
+                }
+                override fun onStartTrackingTouch(seek: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(seek: android.widget.SeekBar) {}
+            })
+            graphicsValues[keyName] = initial
+            root.addView(bar)
+        }
+        graphicsChoice("backend", "Графический API", 1, arrayOf("OpenGL", "Vulkan"), 1)
+        graphicsChoice("hardwareResolution", "Аппаратный масштаб", 4,
+            arrayOf("Авто", "По рендеру", "1× PSP", "2× PSP", "3× PSP"), 0)
+        graphicsChoice("anisotropy", "Анизотропная фильтрация", 4,
+            arrayOf("Выкл.", "2×", "4×", "8×", "16×"), 0)
+        graphicsChoice("textureFilter", "Фильтрация текстур", 3,
+            arrayOf("Авто", "Ближайшая", "Линейная", "Максимум"), 1)
+        graphicsChoice("textureScale", "Масштабирование текстур", 3,
+            arrayOf("Выкл.", "2×", "3×", "4×"), 0)
+        graphicsChoice("textureType", "Алгоритм масштабирования", 2,
+            arrayOf("xBRZ", "Hybrid", "Bicubic"), 0)
+        graphicsChoice("msaa", "Сглаживание MSAA", 4,
+            arrayOf("Выкл.", "2×", "4×", "8×", "16×"), 0)
+        graphicsChoice("frameskip", "Пропуск кадров вручную", 4,
+            arrayOf("Выкл.", "1", "2", "3", "4"), 0)
+        graphicsChoice("buffer", "Буфер команд GPU", 2,
+            arrayOf("Без буфера", "1 кадр", "2 кадра"), 1)
+        graphicsChoice("volume", "Громкость игры", 10,
+            arrayOf("0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"), 8)
+        graphicsChoice("latency", "Задержка звука", 4,
+            arrayOf("Минимальная", "Низкая", "Средняя", "Высокая", "Максимальная"), 2)
+
         val note = android.widget.TextView(this).apply {
             text = "Изменения графики применяются при следующем запуске игры. Раскладка кнопок, их размер и расположение редактируются во время игры через кнопку «МЕНЮ». Раскладка и прозрачность кнопок общие для обеих частей; остальные параметры сохраняются отдельно."
             textSize = 11f; setTextColor(0xff777777.toInt()); setPadding(0,dp(8),0,0)
         }
         root.addView(note)
         val settingsScroll = android.widget.ScrollView(this).apply { addView(root) }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("GOD OF WAR  /  НАСТРОЙКИ")
+        val settingsDialog = android.app.AlertDialog.Builder(this)
+            .setTitle("GOD OF WAR  /  HQ SETTINGS")
             .setView(settingsScroll)
             .setPositiveButton("СОХРАНИТЬ") { _, _ ->
                 prefs.edit()
@@ -350,6 +399,17 @@ class MainActivity : Activity() {
                     .putBoolean("hardwareTransform", hardwareTransform.isChecked)
                     .putBoolean("softwareSkinning", softwareSkinning.isChecked)
                     .putInt("resolution", resolution.progress + 1)
+                    .putInt("backend", graphicsValues["backend"] ?: 1)
+                    .putInt("hardwareResolution", graphicsValues["hardwareResolution"] ?: 0)
+                    .putInt("anisotropy", graphicsValues["anisotropy"] ?: 0)
+                    .putInt("textureFilter", graphicsValues["textureFilter"] ?: 1)
+                    .putInt("textureScale", graphicsValues["textureScale"] ?: 0)
+                    .putInt("textureType", graphicsValues["textureType"] ?: 0)
+                    .putInt("msaa", graphicsValues["msaa"] ?: 0)
+                    .putInt("frameskip", graphicsValues["frameskip"] ?: 0)
+                    .putInt("buffer", graphicsValues["buffer"] ?: 1)
+                    .putInt("volume", graphicsValues["volume"] ?: 8)
+                    .putInt("latency", graphicsValues["latency"] ?: 2)
                     .putBoolean("midrange_profile_v6", true)
                     .apply()
                 val controlEdit = buttonPrefs.edit().putFloat("controls_opacity", (opacity.progress + 20) / 100f).putBoolean("hide_lr_buttons", hideLR.isChecked)
@@ -358,7 +418,19 @@ class MainActivity : Activity() {
                 layoutPrefs.edit().putBoolean("shared_game_layout", true).apply()
             }
             .setNegativeButton("ОТМЕНА", null)
-            .show()
+            .create()
+        settingsDialog.setOnShowListener {
+            settingsDialog.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff101316.toInt(), 0xff25282a.toInt(), 0xff111416.toInt())
+            ).apply { cornerRadius = dp(8).toFloat(); setStroke(dp(1), 0xff8b4038.toInt()) })
+            settingsDialog.getButton(-1)?.apply {
+                setTextColor(0xffffc2a0.toInt())
+                backgroundTintList = android.content.res.ColorStateList.valueOf(0xff6e2925.toInt())
+            }
+            settingsDialog.getButton(-2)?.setTextColor(0xffb7bec2.toInt())
+        }
+        settingsDialog.show()
     }
     // Original, offline-drawn key art: cinematic Greek-warrior silhouettes,
     // ash, bronze architecture and restrained crimson lighting.
