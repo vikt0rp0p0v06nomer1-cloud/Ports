@@ -288,8 +288,10 @@ jobs:
           private val SquareColor = Color(0xFFB96A58)""",
               1,
           )
-          button_pattern = r"""if \(control\.round\) \{[\s\S]*?\}\s*val label = labels\[control\.button\]"""
-          button_replacement = """            if (control.round) {
+          button_start = p.find("if (control.round)")
+          label_start = p.find("val label = labels[control.button]", button_start)
+          if button_start >= 0 and label_start > button_start:
+              button_draw = """if (control.round) {
                   val radius = b.width / 2f
                   drawCircle(Color(0xFF08090B), radius, b.center)
                   drawCircle(fill, radius * 0.91f, b.center)
@@ -302,9 +304,9 @@ jobs:
                   drawRoundRect(fill, b.topLeft + Offset(1f, 1f), Size(b.width - 2f, b.height - 2f), corner)
                   drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
               }
-            val label = labels[control.button]"""
-          p, button_count = re.subn(button_pattern, button_replacement, p, count=1)
-          if button_count != 1:
+          """
+              p = p[:button_start] + button_draw + p[label_start:]
+          else:
               print("Touch button renderer changed upstream; keeping PSP bronze palette fallback")
 
           stick_pattern = r"""[ ]*drawCircle[(]Fill, control[.]radius, control[.]center[)]
