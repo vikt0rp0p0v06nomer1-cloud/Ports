@@ -231,6 +231,10 @@ class MainActivity : Activity() {
         val highQuality = toggle("Высокая точность цвета", "trueColor", true)
         val mipmaps = toggle("Mipmapping текстур", "mipmaps", false)
         val skipEffects = toggle("Пропуск тяжёлых буферных эффектов", "skipBufferEffects", true)
+        val deposterize = toggle("Устранение артефактов текстур", "deposterize", false)
+        val highDepth = toggle("Высокая точность глубины цвета", "highDepth", false)
+        val hardwareTransform = toggle("Аппаратное преобразование вершин", "hardwareTransform", true)
+        val softwareSkinning = toggle("Программная обработка скелетной анимации", "softwareSkinning", false)
         val resolutionLabel = android.widget.TextView(this).apply { text = "Разрешение рендеринга"; textSize = 12f }
         root.addView(resolutionLabel)
         val resolution = android.widget.SeekBar(this).apply { max = 3; progress = prefs.getInt("resolution", 1).coerceIn(0,3) }
@@ -240,9 +244,10 @@ class MainActivity : Activity() {
             textSize = 11f; setTextColor(0xff777777.toInt()); setPadding(0,dp(8),0,0)
         }
         root.addView(note)
+        val settingsScroll = android.widget.ScrollView(this).apply { addView(root) }
         android.app.AlertDialog.Builder(this)
-            .setTitle("ОПЦИИ • " + title.uppercase())
-            .setView(root)
+            .setTitle("НАСТРОЙКИ • " + title.uppercase())
+            .setView(settingsScroll)
             .setPositiveButton("СОХРАНИТЬ") { _, _ ->
                 prefs.edit()
                     .putBoolean("introEnabled", intro.isChecked)
@@ -254,6 +259,10 @@ class MainActivity : Activity() {
                     .putBoolean("trueColor", highQuality.isChecked)
                     .putBoolean("mipmaps", mipmaps.isChecked)
                     .putBoolean("skipBufferEffects", skipEffects.isChecked)
+                    .putBoolean("deposterize", deposterize.isChecked)
+                    .putBoolean("highDepth", highDepth.isChecked)
+                    .putBoolean("hardwareTransform", hardwareTransform.isChecked)
+                    .putBoolean("softwareSkinning", softwareSkinning.isChecked)
                     .putInt("resolution", resolution.progress)
                     .putBoolean("midrange_profile_v6", true)
                     .apply()
