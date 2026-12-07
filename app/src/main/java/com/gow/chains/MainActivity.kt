@@ -46,8 +46,19 @@ class MainActivity : Activity() {
     private fun playIntroThenContinue() {
         val introFile = java.io.File(cacheDir, "psp_intro.mp4")
         try {
-            assets.open("intro.mp4").use { input ->
-                java.io.FileOutputStream(introFile).use { output -> input.copyTo(output) }
+            // Keep the bundled video in cache between launches. Re-copy only if
+            // the cached asset is missing or clearly incomplete.
+            if (!introFile.isFile || introFile.length() < 1024L) {
+                val tempFile = java.io.File(cacheDir, "psp_intro.mp4.tmp")
+                assets.open("intro.mp4").use { input ->
+                    java.io.FileOutputStream(tempFile).use { output -> input.copyTo(output) }
+                }
+                if (!tempFile.isFile || tempFile.length() < 1024L ||
+                    !tempFile.renameTo(introFile)) {
+                    tempFile.delete()
+                    continueAfterIntro()
+                    return
+                }
             }
             if (!introFile.isFile || introFile.length() < 1024L) {
                 continueAfterIntro()
