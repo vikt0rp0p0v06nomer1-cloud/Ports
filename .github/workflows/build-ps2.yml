@@ -925,7 +925,7 @@ jobs:
 
           h = replace_branch(
               h,
-              r"^([ ]+)null -> \\{.*?^\\1\\}",
+              r"^([ ]+)null -> \{.*?^\1\}",
               lambda ind: (
                   ind + "null -> {\\n" +
                   ind + "    if (!floating && change.position.x > areaWidth * 0.58f && change.position.y >= gameBottom) {\\n" +
@@ -941,13 +941,13 @@ jobs:
           )
           h = replace_branch(
               h,
-              r"^([ ]+)!change\\.pressed -> \\{.*?^\\1\\}",
+              r"^([ ]+)!change\.pressed -> \{.*?^\1\}",
               lambda ind: ind + "!change.pressed -> {\\n" + ind + "    if (fingers.remove(id) != null) change.consume()\\n" + ind + "}",
               "release branch",
           )
           h = replace_branch(
               h,
-              r"^([ ]+)is Finger\\.OnFloatingStick -> \\{.*?^\\1\\}",
+              r"^([ ]+)is Finger\.OnFloatingStick -> \{.*?^\1\}",
               lambda ind: (
                   ind + "is Finger.OnFloatingStick -> {\\n" +
                   ind + "    val v = (change.position - finger.origin) / floatingRadius()\\n" +
@@ -966,14 +966,14 @@ jobs:
           # A still finger holds Circle; once it moves beyond the tap threshold, Circle releases
           # and the same pointer becomes the right analog camera axis.
           p, count = re.subn(
-              r"(?m)^([ ]*)is Finger\\.OnStick, is Finger\\.OnFloatingStick -> Unit$",
+              r"(?m)^([ ]*)is Finger\.OnStick, is Finger\.OnFloatingStick -> Unit$",
               lambda m: m.group(0) + "\\n" + m.group(1) + "is Finger.OnCameraZone -> if (!finger.moved) add(PadButton.Circle)",
               p,
               count=1,
           )
           if count != 1:
               raise SystemExit("Could not connect right-zone tap to Circle")
-          value_pattern = r"^([ ]*)val value = floatingFinger\\?\\.value \\?: fingers\\.values\\.firstNotNullOfOrNull \\{.*?^\\1\\} \\?: Offset\\.Zero"
+          value_pattern = r"^([ ]*)val value = floatingFinger\?\.value \?: fingers\.values\.firstNotNullOfOrNull \{.*?^\1\} \?: Offset\.Zero"
           def camera_value(ind):
               return (
                   ind + "val cameraFinger = if (stick == PadStick.Right) fingers.values.firstNotNullOfOrNull {\\n" +
@@ -991,7 +991,7 @@ jobs:
           p = re.sub(value_pattern, lambda m: camera_value(m.group(1)), p, count=1, flags=re.MULTILINE | re.DOTALL)
           if "val cameraFinger = if (stick == PadStick.Right)" not in p:
               raise SystemExit("Could not connect camera drag to right-stick axis")
-                    pad.write_text(p)
+          pad.write_text(p)
 
           # --- Game activity: restore a visible in-game menu and add our own settings panel. ---
           emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
