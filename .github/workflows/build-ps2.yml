@@ -911,73 +911,87 @@ jobs:
               "class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n        class OnCameraZone(val origin: Offset, var current: Offset, var moved: Boolean = false) : Finger",
               1,
           )
-          old_down = """                        null -> {
-                              val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
-                              val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
-                              if (!floating || taken || change.position.y < gameBottom) continue
-                              Finger.OnFloatingStick(stick, change.position, Offset.Zero)
-                          }"""
-          new_down = """                        null -> {
-                              if (!floating && change.position.x > areaWidth * 0.58f && change.position.y >= gameBottom) {
-                                  Finger.OnCameraZone(change.position, change.position)
-                              } else {
-                                  val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
-                                  val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
-                                  if (!floating || taken || change.position.y < gameBottom) continue
-                                  Finger.OnFloatingStick(stick, change.position, Offset.Zero)
-                              }
-                          }"""
-          if old_down not in p:
-              raise SystemExit("Touch tracker down branch changed; cannot safely wire camera tap")
-          p = p.replace(old_down, new_down, 1)
-          old_up = """                !change.pressed -> {
-                      if (fingers.remove(id) != null) change.consume()
-                  }"""
-          new_up = """                !change.pressed -> {
-                      if (fingers.remove(id) != null) change.consume()
-                  }"""
-          if old_up not in p: raise SystemExit("Touch tracker release branch changed")
-          p = p.replace(old_up, new_up, 1)
-          old_move = """                        is Finger.OnFloatingStick -> {
-                                  val v = (change.position - finger.origin) / floatingRadius()
-                                  val distance = v.getDistance()
-                                  finger.value = if (distance > 1f) v / distance else v
-                              }"""
-          new_move = """                        is Finger.OnFloatingStick -> {
-                                  val v = (change.position - finger.origin) / floatingRadius()
-                                  val distance = v.getDistance()
-                                  finger.value = if (distance > 1f) v / distance else v
-                              }
-                              is Finger.OnCameraZone -> {
-                                  finger.current = change.position
-                                  if ((change.position - finger.origin).getDistance() > (layout?.unit ?: 40f) * 0.22f) {
-                                      finger.moved = true
-                                  }
-                              }"""
-          if old_move not in p: raise SystemExit("Touch tracker movement branch changed")
-          p = p.replace(old_move, new_move, 1)
-          p = p.replace(
-              "is Finger.OnStick, is Finger.OnFloatingStick -> Unit",
-              "is Finger.OnStick, is Finger.OnFloatingStick -> Unit\\n                is Finger.OnCameraZone -> if (!finger.moved) add(PadButton.Circle)",
-              1,
+          # Patch TouchTracker by branch boundaries rather than whitespace-sensitive snippets.
+          handle_start = p.index("fun handle(")
+          release_start = p.index("fun releaseAll()", handle_start)
+          h = p[handle_start:release_start]
+
+          def replace_branch(source, pattern, build, description):
+              match = re.search(pattern, source, re.MULTILINE | re.DOTALL)
+              if not match:
+                  raise SystemExit("Could not patch TouchTracker " + description)
+              indent = match.group(1)
+              return source[:match.start()] + build(indent) + source[match.end():]
+
+          h = replace_branch(
+              h,
+              r"^([ ]+)null -> \\{.*?^\\1\\}",
+              lambda ind: (
+                  ind + "null -> {\\n" +
+                  ind + "    if (!floating && change.position.x > areaWidth * 0.58f && change.position.y >= gameBottom) {\\n" +
+                  ind + "        Finger.OnCameraZone(change.position, change.position)\\n" +
+                  ind + "    } else {\\n" +
+                  ind + "        val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right\\n" +
+                  ind + "        val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }\\n" +
+                  ind + "        if (!floating || taken || change.position.y < gameBottom) continue\\n" +
+                  ind + "        Finger.OnFloatingStick(stick, change.position, Offset.Zero)\\n" +
+                  ind + "    }\\n" + ind + "}"
+              ),
+              "down branch",
           )
-          old_value = """            val value = floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {
-                      (it as? Finger.OnStick)?.takeIf { f -> f.stick.stick == stick }?.value
-                  } ?: Offset.Zero"""
-          new_value = """            val cameraFinger = if (stick == PadStick.Right) fingers.values.firstNotNullOfOrNull {
-                      (it as? Finger.OnCameraZone)?.takeIf { f -> f.moved }
-                  } else null
-                  val cameraValue = cameraFinger?.let { finger ->
-                      val raw = (finger.current - finger.origin) / ((layout?.unit ?: 40f) * 2.2f)
-                      val distance = raw.getDistance()
-                      if (distance > 1f) raw / distance else raw
-                  }
-                  val value = cameraValue ?: floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {
-                      (it as? Finger.OnStick)?.takeIf { f -> f.stick.stick == stick }?.value
-                  } ?: Offset.Zero"""
-          if old_value not in p: raise SystemExit("Touch tracker stick publish block changed")
-          p = p.replace(old_value, new_value, 1)
-          pad.write_text(p)
+          h = replace_branch(
+              h,
+              r"^([ ]+)!change\\.pressed -> \\{.*?^\\1\\}",
+              lambda ind: ind + "!change.pressed -> {\\n" + ind + "    if (fingers.remove(id) != null) change.consume()\\n" + ind + "}",
+              "release branch",
+          )
+          h = replace_branch(
+              h,
+              r"^([ ]+)is Finger\\.OnFloatingStick -> \\{.*?^\\1\\}",
+              lambda ind: (
+                  ind + "is Finger.OnFloatingStick -> {\\n" +
+                  ind + "    val v = (change.position - finger.origin) / floatingRadius()\\n" +
+                  ind + "    val distance = v.getDistance()\\n" +
+                  ind + "    finger.value = if (distance > 1f) v / distance else v\\n" +
+                  ind + "}\\n" +
+                  ind + "is Finger.OnCameraZone -> {\\n" +
+                  ind + "    finger.current = change.position\\n" +
+                  ind + "    if ((change.position - finger.origin).getDistance() > (layout?.unit ?: 40f) * 0.22f) finger.moved = true\\n" +
+                  ind + "}"
+              ),
+              "movement branch",
+          )
+          p = p[:handle_start] + h + p[release_start:]
+
+          # A still finger holds Circle; once it moves beyond the tap threshold, Circle releases
+          # and the same pointer becomes the right analog camera axis.
+          p, count = re.subn(
+              r"(?m)^([ ]*)is Finger\\.OnStick, is Finger\\.OnFloatingStick -> Unit$",
+              lambda m: m.group(0) + "\\n" + m.group(1) + "is Finger.OnCameraZone -> if (!finger.moved) add(PadButton.Circle)",
+              p,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not connect right-zone tap to Circle")
+          value_pattern = r"^([ ]*)val value = floatingFinger\\?\\.value \\?: fingers\\.values\\.firstNotNullOfOrNull \\{.*?^\\1\\} \\?: Offset\\.Zero"
+          def camera_value(ind):
+              return (
+                  ind + "val cameraFinger = if (stick == PadStick.Right) fingers.values.firstNotNullOfOrNull {\\n" +
+                  ind + "    (it as? Finger.OnCameraZone)?.takeIf { f -> f.moved }\\n" +
+                  ind + "} else null\\n" +
+                  ind + "val cameraValue = cameraFinger?.let { finger ->\\n" +
+                  ind + "    val raw = (finger.current - finger.origin) / ((layout?.unit ?: 40f) * 2.2f)\\n" +
+                  ind + "    val distance = raw.getDistance()\\n" +
+                  ind + "    if (distance > 1f) raw / distance else raw\\n" +
+                  ind + "}\\n" +
+                  ind + "val value = cameraValue ?: floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {\\n" +
+                  ind + "    (it as? Finger.OnStick)?.takeIf { f -> f.stick.stick == stick }?.value\\n" +
+                  ind + "} ?: Offset.Zero"
+              )
+          p = re.sub(value_pattern, lambda m: camera_value(m.group(1)), p, count=1, flags=re.MULTILINE | re.DOTALL)
+          if "val cameraFinger = if (stick == PadStick.Right)" not in p:
+              raise SystemExit("Could not connect camera drag to right-stick axis")
+                    pad.write_text(p)
 
           # --- Game activity: restore a visible in-game menu and add our own settings panel. ---
           emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
