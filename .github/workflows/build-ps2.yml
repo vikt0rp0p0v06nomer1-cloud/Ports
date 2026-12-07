@@ -976,8 +976,8 @@ jobs:
               1,
           )
           e = e.replace(
-              "        touchPadVisible = !isControllerConnected()",
-              "        touchPadVisible = !isControllerConnected()\n        getSystemService(InputManager::class.java)?.registerInputDeviceListener(inputDeviceListener, Handler(Looper.getMainLooper()))",
+              "        touchPadVisible = !isControllerConnected()\n        gamepad.onControllerUsed",
+              "        touchPadVisible = !isControllerConnected()\n        getSystemService(InputManager::class.java)?.registerInputDeviceListener(inputDeviceListener, Handler(Looper.getMainLooper()))\n        gamepad.onControllerUsed",
               1,
           )
           e = e.replace(
