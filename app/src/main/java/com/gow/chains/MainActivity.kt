@@ -172,7 +172,7 @@ class MainActivity : Activity() {
         root.addView(android.widget.TextView(this).apply{text="SELECT YOUR GAME";textSize=10f;letterSpacing=.24f;setTextColor(0xffc2c7c9.toInt());setPadding(dp(2),dp(2),0,dp(7))})
         val scroll=android.widget.HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER}
         val row=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.HORIZONTAL}
-        scroll.addView(row,android.widget.HorizontalScrollView.LayoutParams(-2,-1));root.addView(scroll,android.widget.LinearLayout.LayoutParams(-1,0,1f))
+        scroll.addView(row,android.widget.FrameLayout.LayoutParams(-2,-1));root.addView(scroll,android.widget.LinearLayout.LayoutParams(-1,0,1f))
         fun bg(ok:Boolean)=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,if(ok)intArrayOf(0xff55595b.toInt(),0xff1b2023.toInt(),0xff090b0d.toInt()) else intArrayOf(0xff373b3d.toInt(),0xff24282a.toInt(),0xff171a1c.toInt())).apply{cornerRadius=dp(3).toFloat();setStroke(dp(1),if(ok)0xffaab4ba.toInt() else 0xff596166.toInt())}
         fun addGame(key:String,label:String){
             val uri=saved.getString("uri_"+key,null);val ok=!uri.isNullOrBlank() && runCatching { DocumentFile.fromSingleUri(this, Uri.parse(uri))?.exists() == true }.getOrDefault(false)
