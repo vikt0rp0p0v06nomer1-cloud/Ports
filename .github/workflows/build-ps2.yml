@@ -818,6 +818,349 @@ jobs:
               raise SystemExit("Could not set the reduced internal render scale")
           settings.write_text(ss)
           PY
+      - name: Add PSP-style game menu, custom in-game settings and camera tap action
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # --- PSP action symbols: triangle = strong fist, square = light fist (distinct art). ---
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          old = """                  PadButton.Triangle, PadButton.Square -> {
+                      val fist = Path().apply {
+                          moveTo(center.x - size * .72f, center.y + size * .40f)
+                          lineTo(center.x - size * .68f, center.y - size * .12f)
+                          quadraticTo(center.x - size * .55f, center.y - size * .42f, center.x - size * .36f, center.y - size * .20f)
+                          lineTo(center.x - size * .22f, center.y - size * .72f)
+                          quadraticTo(center.x, center.y - size * .86f, center.x + size * .08f, center.y - size * .28f)
+                          lineTo(center.x + size * .22f, center.y - size * .70f)
+                          quadraticTo(center.x + size * .48f, center.y - size * .78f, center.x + size * .48f, center.y - size * .20f)
+                          lineTo(center.x + size * .70f, center.y - size * .45f)
+                          quadraticTo(center.x + size * .94f, center.y - size * .40f, center.x + size * .82f, center.y + size * .32f)
+                          quadraticTo(center.x + size * .55f, center.y + size * .78f, center.x + size * .10f, center.y + size * .72f)
+                          close()
+                      }
+                      drawPath(fist, ivory)
+                      drawLine(Color(0xFF292729), center + Offset(-size * .42f, size * .25f), center + Offset(size * .42f, size * .25f), sw)
+                      drawLine(red, center + Offset(-size * .86f, -size * .70f), center + Offset(-size * .68f, -size * .50f), sw)
+                  }"""
+          new = """                  PadButton.Triangle -> {
+                      // PSP port heavy strike: wider clenched fist with three impact marks.
+                      val k = size / 27f
+                      val fist = Path().apply {
+                          moveTo(center.x-14*k,center.y+8*k); lineTo(center.x-13*k,center.y-3*k)
+                          quadraticTo(center.x-12*k,center.y-7*k,center.x-8*k,center.y-6*k)
+                          lineTo(center.x-7*k,center.y-14*k); quadraticTo(center.x-5*k,center.y-17*k,center.x-2*k,center.y-14*k)
+                          lineTo(center.x,center.y-7*k); lineTo(center.x+2*k,center.y-17*k)
+                          quadraticTo(center.x+5*k,center.y-19*k,center.x+7*k,center.y-15*k)
+                          lineTo(center.x+8*k,center.y-6*k); lineTo(center.x+11*k,center.y-12*k)
+                          quadraticTo(center.x+14*k,center.y-13*k,center.x+15*k,center.y-8*k)
+                          lineTo(center.x+14*k,center.y+5*k); quadraticTo(center.x+11*k,center.y+14*k,center.x+2*k,center.y+15*k)
+                          lineTo(center.x-8*k,center.y+14*k); close()
+                      }
+                      drawPath(fist, ivory)
+                      drawLine(Color(0xFF242326), center+Offset(-8*k,5*k), center+Offset(8*k,5*k), 2.1f*k)
+                      drawLine(red, center+Offset(-17*k,-15*k), center+Offset(-13*k,-11*k), 2.5f*k)
+                      drawLine(red, center+Offset(0f,-22*k), center+Offset(0f,-17*k), 2.5f*k)
+                      drawLine(red, center+Offset(17*k,-15*k), center+Offset(13*k,-11*k), 2.5f*k)
+                  }
+                  PadButton.Square -> {
+                      // PSP port light strike: narrower, compact fist with a single accent.
+                      val k = size / 27f
+                      val fist = Path().apply {
+                          moveTo(center.x-14*k,center.y+7*k); lineTo(center.x-12*k,center.y-2*k)
+                          quadraticTo(center.x-11*k,center.y-6*k,center.x-7*k,center.y-5*k)
+                          lineTo(center.x-6*k,center.y-10*k); quadraticTo(center.x-4*k,center.y-13*k,center.x-1*k,center.y-10*k)
+                          lineTo(center.x+1*k,center.y-5*k); lineTo(center.x+3*k,center.y-11*k)
+                          quadraticTo(center.x+6*k,center.y-13*k,center.x+8*k,center.y-9*k)
+                          lineTo(center.x+9*k,center.y-4*k); lineTo(center.x+12*k,center.y-7*k)
+                          quadraticTo(center.x+15*k,center.y-7*k,center.x+15*k,center.y-2*k)
+                          lineTo(center.x+13*k,center.y+6*k); quadraticTo(center.x+10*k,center.y+12*k,center.x+2*k,center.y+13*k)
+                          lineTo(center.x-8*k,center.y+12*k); close()
+                      }
+                      drawPath(fist, ivory)
+                      drawLine(Color(0xFF242326), center+Offset(-8*k,5*k), center+Offset(8*k,5*k), 2.1f*k)
+                      drawLine(red, center+Offset(-16*k,-13*k), center+Offset(-12*k,-9*k), 2.5f*k)
+                  }"""
+          if old not in p:
+              raise SystemExit("PSP action symbol block not found; refusing to ship duplicated Triangle/Square art")
+          p = p.replace(old, new, 1)
+
+          # --- Right half: a short tap sends Circle; a drag sends the right-stick camera axis. ---
+          p = p.replace(
+              "class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger",
+              "class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n        class OnCameraZone(val origin: Offset, var current: Offset, var moved: Boolean = false) : Finger",
+              1,
+          )
+          old_down = """                        null -> {
+                              val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
+                              val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
+                              if (!floating || taken || change.position.y < gameBottom) continue
+                              Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+                          }"""
+          new_down = """                        null -> {
+                              if (!floating && change.position.x > areaWidth * 0.58f && change.position.y >= gameBottom) {
+                                  Finger.OnCameraZone(change.position, change.position)
+                              } else {
+                                  val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
+                                  val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
+                                  if (!floating || taken || change.position.y < gameBottom) continue
+                                  Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+                              }
+                          }"""
+          if old_down not in p:
+              raise SystemExit("Touch tracker down branch changed; cannot safely wire camera tap")
+          p = p.replace(old_down, new_down, 1)
+          old_up = """                !change.pressed -> {
+                      if (fingers.remove(id) != null) change.consume()
+                  }"""
+          new_up = """                !change.pressed -> {
+                      val ended = fingers.remove(id)
+                      if (ended is Finger.OnCameraZone && !ended.moved) {
+                          sink.onButton(PadButton.Circle, true)
+                          sink.onButton(PadButton.Circle, false)
+                          onPress()
+                      }
+                      if (ended != null) change.consume()
+                  }"""
+          if old_up not in p: raise SystemExit("Touch tracker release branch changed")
+          p = p.replace(old_up, new_up, 1)
+          old_move = """                        is Finger.OnFloatingStick -> {
+                                  val v = (change.position - finger.origin) / floatingRadius()
+                                  val distance = v.getDistance()
+                                  finger.value = if (distance > 1f) v / distance else v
+                              }"""
+          new_move = """                        is Finger.OnFloatingStick -> {
+                                  val v = (change.position - finger.origin) / floatingRadius()
+                                  val distance = v.getDistance()
+                                  finger.value = if (distance > 1f) v / distance else v
+                              }
+                              is Finger.OnCameraZone -> {
+                                  finger.current = change.position
+                                  if ((change.position - finger.origin).getDistance() > (layout?.unit ?: 40f) * 0.22f) {
+                                      finger.moved = true
+                                  }
+                              }"""
+          if old_move not in p: raise SystemExit("Touch tracker movement branch changed")
+          p = p.replace(old_move, new_move, 1)
+          p = p.replace(
+              "is Finger.OnStick, is Finger.OnFloatingStick -> Unit",
+              "is Finger.OnStick, is Finger.OnFloatingStick, is Finger.OnCameraZone -> Unit",
+              1,
+          )
+          old_value = """            val value = floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {
+                      (it as? Finger.OnStick)?.takeIf { f -> f.stick.stick == stick }?.value
+                  } ?: Offset.Zero"""
+          new_value = """            val cameraFinger = if (stick == PadStick.Right) fingers.values.firstNotNullOfOrNull {
+                      (it as? Finger.OnCameraZone)?.takeIf { f -> f.moved }
+                  } else null
+                  val cameraValue = cameraFinger?.let { finger ->
+                      val raw = (finger.current - finger.origin) / ((layout?.unit ?: 40f) * 2.2f)
+                      val distance = raw.getDistance()
+                      if (distance > 1f) raw / distance else raw
+                  }
+                  val value = cameraValue ?: floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {
+                      (it as? Finger.OnStick)?.takeIf { f -> f.stick.stick == stick }?.value
+                  } ?: Offset.Zero"""
+          if old_value not in p: raise SystemExit("Touch tracker stick publish block changed")
+          p = p.replace(old_value, new_value, 1)
+          pad.write_text(p)
+
+          # --- Game activity: restore a visible in-game menu and add our own settings panel. ---
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          imports = [
+              "import androidx.compose.runtime.Composable",
+              "import androidx.compose.runtime.remember",
+              "import androidx.compose.ui.Alignment",
+              "import androidx.compose.ui.unit.dp",
+              "import androidx.compose.foundation.layout.Arrangement",
+              "import androidx.compose.foundation.layout.Column",
+              "import androidx.compose.foundation.layout.Row",
+              "import androidx.compose.foundation.layout.Spacer",
+              "import androidx.compose.foundation.layout.height",
+              "import androidx.compose.foundation.layout.padding",
+              "import androidx.compose.material3.AlertDialog",
+              "import androidx.compose.material3.Slider",
+              "import androidx.compose.material3.Text",
+              "import androidx.compose.material3.TextButton",
+          ]
+          for line in imports:
+              if line not in e:
+                  e = e.replace("import androidx.compose.foundation.layout.Box\n", "import androidx.compose.foundation.layout.Box\n"+line+"\n", 1)
+          e = e.replace("private var menuOpen by mutableStateOf(false)", "private var menuOpen by mutableStateOf(false)\n    private var gowSettingsOpen by mutableStateOf(false)", 1)
+          e = e.replace("                menuOpen -> if (!stateBusy) closeMenu()", "                gowSettingsOpen -> gowSettingsOpen = false\n                menuOpen -> if (!stateBusy) closeMenu()", 1)
+          e = e.replace("core.hasActiveVm -> exit()", "core.hasActiveVm -> openMenu()", 1)
+
+          # A discreet, always-available in-game menu control sits above the rendered game.
+          anchor = """                    if (serial != null && settings?.gemini?.memosVisible == true && memoList.isNotEmpty()) {"""
+          menu_button = """                    if (core.hasActiveVm && !menuOpen && !gowSettingsOpen && !editPadOnly) {
+                          TextButton(onClick = ::openMenu, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)) {
+                              Text("МЕНЮ")
+                          }
+                      }
+          """
+          if anchor not in e: raise SystemExit("Could not locate the in-game overlay insertion point")
+          e = e.replace(anchor, menu_button + anchor, 1)
+
+          # Replace the emulator's generic in-game menu with a God of War Collection menu.
+          old_menu = """                    if (menuOpen && current != null) {
+                          InGameMenu(current, saveSlots, selectedSlot, stateBusy, serial != null, menuActions)
+                      }"""
+          new_menu = """                    if (menuOpen && current != null && !gowSettingsOpen) {
+                          GodOfWarInGameMenu(
+                              onResume = ::closeMenu,
+                              onSettings = { gowSettingsOpen = true },
+                              onExit = { closeMenu(); exit() },
+                          )
+                      }
+                      if (gowSettingsOpen && current != null) {
+                          GodOfWarQuickSettings(
+                              settings = current,
+                              onDismiss = { gowSettingsOpen = false },
+                              onApply = { updated ->
+                                  lifecycleScope.launch {
+                                      val gameSerial = serial
+                                      if (gameSerial != null) container.settingsRepository.updateGame(gameSerial) { updated }
+                                      else container.settingsRepository.updateGlobal { updated }
+                                  }
+                              },
+                          )
+                      }"""
+          if old_menu not in e:
+              raise SystemExit("Could not replace the previous in-game menu with the custom God of War menu")
+          e = e.replace(old_menu, new_menu, 1)
+          e += """
+
+          @Composable
+          private fun GodOfWarInGameMenu(onResume: () -> Unit, onSettings: () -> Unit, onExit: () -> Unit) {
+              AlertDialog(
+                  onDismissRequest = onResume,
+                  title = { Text("GOD OF WAR") },
+                  text = {
+                      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                          Text("ИГРА ПРИОСТАНОВЛЕНА", color = Color(0xFFD5A66B))
+                          Text("Продолжи путь Кратоса или измени параметры игры.")
+                      }
+                  },
+                  confirmButton = { TextButton(onClick = onResume) { Text("ПРОДОЛЖИТЬ") } },
+                  dismissButton = {
+                      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          TextButton(onClick = onSettings) { Text("НАСТРОЙКИ") }
+                          TextButton(onClick = onExit) { Text("ВЫХОД") }
+                      }
+                  },
+                  containerColor = Color(0xFF171311),
+                  titleContentColor = Color(0xFFFFD18A),
+                  textContentColor = Color(0xFFE7D8C8),
+              )
+          }
+
+          @Composable
+          private fun GodOfWarQuickSettings(
+              settings: EmulatorSettings,
+              onDismiss: () -> Unit,
+              onApply: (EmulatorSettings) -> Unit,
+          ) {
+              val resolutions = listOf("auto", "1280x720", "1600x900", "1920x1080", "2560x1440")
+              var resolution by remember(settings.output.screenResOverride) {
+                  mutableStateOf(resolutions.indexOf(settings.output.screenResOverride).coerceAtLeast(0).toFloat())
+              }
+              var hardwareScale by remember(settings.output.upscaleFloat) {
+                  mutableStateOf(settings.output.upscaleFloat.coerceIn(0.5f, 2.5f))
+              }
+              var aspect by remember(settings.output.aspectRatio) { mutableStateOf(settings.output.aspectRatio) }
+              AlertDialog(
+                  onDismissRequest = onDismiss,
+                  title = { Text("НАСТРОЙКИ GOD OF WAR") },
+                  text = {
+                      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                          Text("РАЗРЕШЕНИЕ ВЫВОДА  •  ${resolutions[resolution.toInt()]}", color = Color(0xFFD5A66B))
+                          Slider(value = resolution, onValueChange = { resolution = it }, valueRange = 0f..4f, steps = 3)
+                          Text("АППАРАТНОЕ МАСШТАБИРОВАНИЕ  •  ${String.format("%.2f", hardwareScale)}×", color = Color(0xFFD5A66B))
+                          Slider(value = hardwareScale, onValueChange = { hardwareScale = it }, valueRange = 0.5f..2.5f, steps = 7)
+                          Text("ФОРМАТ ЭКРАНА", color = Color(0xFFD5A66B))
+                          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                              TextButton(onClick = { aspect = 0 }) { Text(if (aspect == 0) "✓ STRETCH" else "STRETCH") }
+                              TextButton(onClick = { aspect = 3 }) { Text(if (aspect == 3) "✓ 16:9" else "16:9") }
+                          }
+                          Text("Плавная аппаратная фильтрация включена. Полноэкранный ландшафтный режим активен.")
+                      }
+                  },
+                  confirmButton = {
+                      TextButton(onClick = {
+                          val output = settings.output.copy(
+                              screenResOverride = resolutions[resolution.toInt()],
+                              upscaleFloat = hardwareScale,
+                              aspectRatio = aspect,
+                              orientation = 1,
+                          )
+                          val graphics = settings.graphics.copy(displayBilinear = 1)
+                          val osd = settings.osd.copy(
+                              osdShowMessages = false, osdShowVersion = false, osdShowInputs = false,
+                              osdShowSettings = false, osdShowHardwareInfo = false, osdShowResolution = false,
+                              osdShowSpeed = false, osdShowCpu = false, osdShowGpu = false,
+                              osdShowGpuStats = false, osdShowGsStats = false, osdShowVps = false,
+                              osdShowFrameTimes = false,
+                          )
+                          onApply(settings.copy(output = output, graphics = graphics, osd = osd))
+                          onDismiss()
+                      }) { Text("ПРИМЕНИТЬ") }
+                  },
+                  dismissButton = { TextButton(onClick = onDismiss) { Text("ОТМЕНА") } },
+                  containerColor = Color(0xFF171311),
+                  titleContentColor = Color(0xFFFFD18A),
+                  textContentColor = Color(0xFFE7D8C8),
+              )
+          }
+          """
+          emu.write_text(e)
+
+          # --- Fullscreen defaults and no emulator/debug OSD strings on first launch. ---
+          model = Path("emucore/src/main/java/com/kira3/ametrine/emucore/settings/EmulatorSettings.kt")
+          m = model.read_text()
+          m = m.replace("val aspectRatio: Int = 1,", "val aspectRatio: Int = 0,", 1)
+          m = m.replace("val orientation: Int = 0,", "val orientation: Int = 1,", 1)
+          m = m.replace("val osdShowMessages: Boolean = true,", "val osdShowMessages: Boolean = false,", 1)
+          model.write_text(m)
+
+          # --- Add PSP Collection launcher shortcut to the main menu. ---
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          q = library.read_text()
+          if "val context = LocalContext.current" not in q[q.index("private fun LibraryContent("):q.index("private fun GameRow(")]:
+              q = q.replace("    var renaming by remember { mutableStateOf<Game?>(null) }",
+                            "    var renaming by remember { mutableStateOf<Game?>(null) }\n    val context = LocalContext.current", 1)
+          marker = 'Text("GOD OF WAR PS2 COLLECTION  •  OFFLINE GAME LIBRARY", color = Color(0xFFB79A7D), style = MaterialTheme.typography.labelSmall)'
+          if marker not in q:
+              raise SystemExit("Could not find the PS2 launcher footer for the PSP app shortcut")
+          psp_button = """Button(
+                          onClick = {
+                              val launch = context.packageManager.getLaunchIntentForPackage("com.gow.pspmobilecollection")
+                              if (launch != null) context.startActivity(launch)
+                              else android.widget.Toast.makeText(context, "Установите God of War PSP Collection, чтобы открыть PSP-версию.", android.widget.Toast.LENGTH_LONG).show()
+                          },
+                          modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                      ) { Text("ОТКРЫТЬ PSP ВЕРСИЮ") }
+                      Text(
+                          "Поиграйте в PSP-версию God of War, адаптированную для Android. Вас ждут Chains of Olympus и Ghost of Sparta: две самостоятельные истории Кратоса, динамичные сражения, мифологические боссы и управление, настроенное для сенсорного экрана.",
+                          color = Color(0xFFE0CDB8),
+                          style = MaterialTheme.typography.bodySmall,
+                          textAlign = TextAlign.Center,
+                          modifier = Modifier.padding(top = 6.dp),
+                      )
+          """
+          q = q.replace(marker, marker + "\n                      " + psp_button, 1)
+          library.write_text(q)
+
+          # Allow Android 11+ to discover the installed PSP port package.
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          a = manifest.read_text()
+          if 'com.gow.pspmobilecollection' not in a:
+              a = a.replace('<application', '<queries><package android:name="com.gow.pspmobilecollection" /></queries>\n    <application', 1)
+          manifest.write_text(a)
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: ./gradlew --build-cache --parallel --configure-on-demand --max-workers=2 --stacktrace :app:assembleDebug
