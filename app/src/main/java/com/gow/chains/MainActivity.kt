@@ -142,7 +142,7 @@ class MainActivity : Activity() {
         scroll.addView(row,android.widget.HorizontalScrollView.LayoutParams(-2,-1));root.addView(scroll,android.widget.LinearLayout.LayoutParams(-1,0,1f))
         fun bg(ok:Boolean)=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,if(ok)intArrayOf(0xff55595b.toInt(),0xff1b2023.toInt(),0xff090b0d.toInt()) else intArrayOf(0xff373b3d.toInt(),0xff24282a.toInt(),0xff171a1c.toInt())).apply{cornerRadius=dp(3).toFloat();setStroke(dp(1),if(ok)0xffaab4ba.toInt() else 0xff596166.toInt())}
         fun addGame(key:String,label:String){
-            val uri=saved.getString("uri_"+key,null);val ok=!uri.isNullOrBlank()
+            val uri=saved.getString("uri_"+key,null);val ok=!uri.isNullOrBlank() && runCatching { DocumentFile.fromSingleUri(this, Uri.parse(uri))?.exists() == true }.getOrDefault(false)
             val card=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(13),dp(12),dp(13),dp(12));background=bg(ok);alpha=if(ok)1f else .62f}
             row.addView(card,android.widget.LinearLayout.LayoutParams(dp(248),-1).apply{rightMargin=dp(12)})
             val art=android.widget.FrameLayout(this).apply{setBackgroundColor(if(key=="ghost")0xff34383a.toInt() else 0xff493b35.toInt())}
@@ -354,8 +354,8 @@ class MainActivity : Activity() {
                         .putString("selected_game", collectionGame).apply()
                     if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) playIntroThenContinue() else launchGame()
                 } else {
-                    Toast.makeText(this, "В папке не найден ISO / CSO / PBP", Toast.LENGTH_LONG).show()
-                    openFolderPicker()
+                    Toast.makeText(this, "Недостаточно файлов для запуска игры. Установите игру или DLC.", Toast.LENGTH_LONG).show()
+                    showCollectionLauncher()
                 }
             }
         }.start()
