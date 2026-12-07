@@ -992,13 +992,11 @@ jobs:
                           )
                       }"""
           if old_menu in e:
-              e = e.replace(old_menu, new_menu, 1)
-          else:
-              # The stock menu call was removed by the branding step; place our menu after
-              # the custom in-game MENU button already inserted above.
-              if menu_button not in e:
-                  raise SystemExit("Could not find the custom in-game menu button")
-              e = e.replace(menu_button, menu_button + "\n" + new_menu, 1)
+              e = e.replace(old_menu, "", 1)
+          current_anchor = "                    val current = settings"
+          if current_anchor not in e:
+              raise SystemExit("Could not find the current settings binding inside the game overlay")
+          e = e.replace(current_anchor, current_anchor + "\\n" + new_menu, 1)
           e += """
 
           @Composable
