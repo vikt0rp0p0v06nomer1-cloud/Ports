@@ -401,7 +401,7 @@ class MainActivity : Activity() {
             val play=android.widget.Button(this).apply{text=if(ok)"ИГРАТЬ" else "УСТАНОВИТЬ ИГРУ / DLC";isAllCaps=false;textSize=12f;setTextColor(0xfff1f3f4.toInt());background=android.graphics.drawable.GradientDrawable().apply{setColor(0xff30373b.toInt());setStroke(dp(1),0xff7c898f.toInt());cornerRadius=dp(2).toFloat()}}
             card.addView(play,android.widget.LinearLayout.LayoutParams(-1,dp(42)))
             play.setOnClickListener{playLauncherTap();collectionGame=key;selectedGame=uri?.let{Uri.parse(it)};saved.edit().putString("selected_game",key).apply();if(selectedGame==null)android.app.AlertDialog.Builder(this).setTitle("ИГРА НЕ НАЙДЕНА").setMessage("Для запуска нужно установить игру или DLC. Укажите папку с ISO, CSO или PBP.").setPositiveButton("ВЫБРАТЬ ПАПКУ"){_,_->openFolderPicker()}.setNegativeButton("ОТМЕНА",null).show() else playIntroThenContinue()}
-            card.setOnClickListener{play.performClick()}
+            card.setOnClickListener{showGameDetails(key, label, uri, ok)}
         }
         addGame("chains","CHAINS OF OLYMPUS");addGame("ghost","GHOST OF SPARTA")
         val soon=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;gravity=android.view.Gravity.CENTER;setPadding(dp(13),dp(12),dp(13),dp(12));background=bg(false);alpha=.48f}
@@ -411,6 +411,93 @@ class MainActivity : Activity() {
         soon.addView(android.widget.TextView(this).apply{text="GOD OF WAR PS2 COLLECTION";gravity=android.view.Gravity.CENTER;textSize=9f;setTextColor(0xff999fa2.toInt())},android.widget.LinearLayout.LayoutParams(-1,dp(22)))
         root.addView(android.widget.TextView(this).apply{text="GOD OF WAR PSP COLLECTION  •  OFFLINE GAME LIBRARY";setTextColor(0xff7f898e.toInt());textSize=9f;letterSpacing=.12f;gravity=android.view.Gravity.CENTER_VERTICAL},android.widget.LinearLayout.LayoutParams(-1,dp(28)))
         setContentView(root)
+    }
+
+    private fun showGameDetails(key: String, label: String, savedUri: String?, available: Boolean) {
+        collectionGame = key
+        val title = if (key == "ghost") "GHOST OF SPARTA" else "CHAINS OF OLYMPUS"
+        val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+        root.addView(CinematicArtView(this, key, available), FrameLayout.LayoutParams(-1, -1))
+        root.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x9905080b.toInt(), 0x2205080b, 0xee050607.toInt())
+            )
+        }, FrameLayout.LayoutParams(-1, -1))
+        val back = android.widget.TextView(this).apply {
+            text = "‹  НАЗАД"; textSize = 13f; letterSpacing = .08f
+            setTextColor(0xfff0e8df.toInt()); setPadding(dp(22), dp(18), dp(22), dp(18))
+            isClickable = true; isFocusable = true
+            setOnClickListener { playLauncherTap(); showLauncherHome() }
+        }
+        root.addView(back, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.START))
+        val info = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(28), dp(16), dp(28), dp(24))
+        }
+        info.addView(TextView(this).apply {
+            text = "GOD OF WAR  /  PSP COLLECTION"
+            textSize = 10f; letterSpacing = .2f; setTextColor(0xffd4a17b.toInt())
+        })
+        info.addView(TextView(this).apply {
+            text = title; textSize = 34f; letterSpacing = .025f
+            setTextColor(0xfff4eee8.toInt())
+            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+            setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), android.graphics.Color.BLACK)
+            setPadding(0, dp(7), 0, dp(8))
+        })
+        info.addView(TextView(this).apply {
+            text = if (key == "ghost")
+                "История Кратоса до событий оригинальной трилогии. Путешествие по мифологической Греции, сражения с богами и титанами."
+            else
+                "Приквел к первой части God of War. Кратос отправляется в опасное путешествие, чтобы спасти мир от вечной тьмы."
+            textSize = 14f; setTextColor(0xffe1e1df.toInt()); maxWidth = dp(520)
+            setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), android.graphics.Color.BLACK)
+        })
+        info.addView(TextView(this).apply {
+            text = if (available) "СТАТУС  •  ИГРА УСТАНОВЛЕНА" else "СТАТУС  •  НУЖНЫ ФАЙЛЫ ИГРЫ / DLC"
+            textSize = 10f; letterSpacing = .13f
+            setTextColor(if (available) 0xffc4d5bd.toInt() else 0xffc2c6c8.toInt())
+            setPadding(0, dp(13), 0, 0)
+        })
+        val infoParams = FrameLayout.LayoutParams(-1, -2, android.view.Gravity.TOP)
+        infoParams.topMargin = dp(68)
+        root.addView(info, infoParams)
+        val actions = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(18))
+        }
+        val play = android.widget.Button(this).apply {
+            text = if (available) "ИГРАТЬ" else "УСТАНОВИТЬ ИГРУ / DLC"
+            isAllCaps = false; textSize = 14f
+            setTextColor(0xfff4eeee.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xff842e29.toInt()); setStroke(dp(1), 0xffd08b70.toInt()); cornerRadius = dp(3).toFloat()
+            }
+            isFocusable = true
+            setOnClickListener {
+                playLauncherTap()
+                selectedGame = savedUri?.let { Uri.parse(it) }
+                getSharedPreferences("game", MODE_PRIVATE).edit().putString("selected_game", key).apply()
+                if (selectedGame == null) {
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("ИГРА НЕ НАЙДЕНА")
+                        .setMessage("Для запуска нужно установить игру или DLC. Укажите папку с ISO, CSO или PBP.")
+                        .setPositiveButton("ВЫБРАТЬ ПАПКУ") { _, _ -> openFolderPicker() }
+                        .setNegativeButton("ОТМЕНА", null).show()
+                } else playIntroThenContinue()
+            }
+        }
+        actions.addView(play, android.widget.LinearLayout.LayoutParams(dp(220), dp(48)))
+        root.addView(actions, FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
+        setContentView(root)
+        play.requestFocus()
+    }
+
+    private fun showLauncherHome() {
+        // Recreate the launcher surface without restarting the Activity.
+        onCreate(null)
     }
 
     private fun showCollectionOptions() {
