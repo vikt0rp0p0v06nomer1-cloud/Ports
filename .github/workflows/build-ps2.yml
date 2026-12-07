@@ -912,16 +912,16 @@ jobs:
           handle_start = p.index("fun handle(")
           release_start = p.index("fun releaseAll()", handle_start)
           h = p[handle_start:release_start]
-          match = re.search(r"(?ms)^([ ]*)!change\\.pressed -> \\{.*?^\\1\\}", h)
+          match = re.search(r"(?ms)^([ ]*)!change\.pressed -> \{.*?^\1\}", h)
           if not match:
               raise SystemExit("Could not update right-zone tap release")
           ind = match.group(1)
-          replacement = ind + "!change.pressed -> {\\n" + ind + "    if (fingers.remove(id) != null) change.consume()\\n" + ind + "}"
+          replacement = ind + "!change.pressed -> {\n" + ind + "    if (fingers.remove(id) != null) change.consume()\n" + ind + "}"
           h = h[:match.start()] + replacement + h[match.end():]
           p = p[:handle_start] + h + p[release_start:]
           p, count = re.subn(
-              r"(?m)^([ ]*)is Finger\\.OnStick, is Finger\\.OnFloatingStick, is Finger\\.RightZone -> Unit$",
-              lambda m: m.group(1) + "is Finger.OnStick, is Finger.OnFloatingStick -> Unit\\n" +
+              r"(?m)^([ ]*)is Finger\.OnStick, is Finger\.OnFloatingStick, is Finger\.RightZone -> Unit$",
+              lambda m: m.group(1) + "is Finger.OnStick, is Finger.OnFloatingStick -> Unit\n" +
                         m.group(1) + "is Finger.RightZone -> if (!finger.moved) add(PadButton.Circle)",
               p,
               count=1,
