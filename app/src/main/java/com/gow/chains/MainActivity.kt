@@ -151,9 +151,40 @@ class MainActivity : Activity() {
         top.addView(icon("⚙"){showCollectionOptions()},android.widget.LinearLayout.LayoutParams(dp(42),dp(42)).apply{leftMargin=dp(8)})
         top.addView(icon("➤"){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/portistarihigr")))}catch(_:Exception){}},android.widget.LinearLayout.LayoutParams(dp(42),dp(42)).apply{leftMargin=dp(8)})
         root.addView(top)
+        // BO6-HQ-inspired navigation strip, re-themed for the God of War collection.
+        val hqNav = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        fun navTab(label: String, selected: Boolean = false, action: () -> Unit) {
+            val tab = android.widget.TextView(this).apply {
+                text = label
+                textSize = 10f
+                letterSpacing = .12f
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(13), dp(9), dp(13), dp(9))
+                setTextColor(if (selected) 0xffffc2a0.toInt() else 0xff9da5a9.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (selected) 0x332f1715 else 0x00101010)
+                    setStroke(dp(1), if (selected) 0xff8e3c34.toInt() else 0x00505050)
+                    cornerRadius = dp(2).toFloat()
+                }
+                setOnClickListener { playLauncherTap(); action() }
+            }
+            hqNav.addView(tab, android.widget.LinearLayout.LayoutParams(-2, dp(34)).apply {
+                rightMargin = dp(7)
+            })
+        }
+        navTab("ГЛАВНАЯ", true) { showCollectionLauncher() }
+        navTab("НАСТРОЙКИ") { showCollectionOptions() }
+        navTab("СООБЩЕСТВО") {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/portistarihigr"))) } catch (_: Exception) {}
+        }
+        root.addView(hqNav)
         val hero = android.widget.LinearLayout(this).apply { orientation=android.widget.LinearLayout.VERTICAL; setPadding(dp(2),dp(8),0,dp(8)) }
         hero.addView(android.widget.TextView(this).apply {
-            text="THE GODS WILL FALL"; textSize=10f; letterSpacing=.30f
+            text="HQ  /  THE GODS WILL FALL"; textSize=10f; letterSpacing=.30f
             setTextColor(0xffc45a50.toInt()); typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)
         })
         hero.addView(android.widget.TextView(this).apply {
