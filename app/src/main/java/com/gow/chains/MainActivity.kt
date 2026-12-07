@@ -156,8 +156,14 @@ class MainActivity : Activity() {
             pool.setOnLoadCompleteListener { _, sampleId, status ->
                 if (sampleId == launcherTapSoundId && status == 0) launcherTapLoaded = true
             }
-            assets.openFd("Vibor.mp3").use { descriptor ->
-                launcherTapSoundId = pool.load(descriptor, 1)
+            val tapFile = java.io.File(cacheDir, "Vibor.mp3")
+            if (!tapFile.isFile || tapFile.length() < 1024L) {
+                assets.open("Vibor.mp3").use { input ->
+                    java.io.FileOutputStream(tapFile).use { output -> input.copyTo(output) }
+                }
+            }
+            if (tapFile.isFile && tapFile.length() >= 1024L) {
+                launcherTapSoundId = pool.load(tapFile.absolutePath, 1)
             }
         } catch (_: Exception) {
             launcherTapLoaded = false
