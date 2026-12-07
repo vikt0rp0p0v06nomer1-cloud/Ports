@@ -500,14 +500,14 @@ jobs:
               )
               s = s.replace(
                   "                    val hit = hitTest(controls, change.position)\n                    fingers[id] = when (hit) {",
-                  """                    val cameraCenter = Offset(areaWidth - layout!!.unit * 4.05f, areaHeight - layout!!.unit * 1.55f)
-                    val inCameraZone = (change.position - cameraCenter).getDistance() <= layout!!.unit * 1.38f
-                    if (inCameraZone) {
+                  """                    val hit = hitTest(controls, change.position)
+                    // Any unused space on the right half is the camera gesture zone.
+                    // Visible controls keep priority; a tap in free space emits Circle.
+                    if (hit == null && change.position.x >= areaWidth * 0.52f) {
                         fingers[id] = Finger.RightZone(change.position, Offset.Zero)
                         change.consume()
                         continue
                     }
-                    val hit = hitTest(controls, change.position)
                     fingers[id] = when (hit) {""",
                   1,
               )
