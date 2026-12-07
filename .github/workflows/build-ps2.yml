@@ -1176,7 +1176,7 @@ jobs:
               ind + "            }\n" +
               ind + "        }\n" +
               ind + "    }\n" +
-              ind + "}\\n"
+              ind + "}\n"
           )
           q = q[:match.start()] + carousel + q[match.end():]
           library.write_text(q)
