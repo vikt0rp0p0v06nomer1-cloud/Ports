@@ -188,6 +188,109 @@ jobs:
           e = e.replace("core.hasActiveVm -> openMenu()", "core.hasActiveVm -> exit()")
           e = re.sub(r'(?m)^[ \\t]*if \\(menuOpen && current != null\\) \\{\\n[ \\t]*InGameMenu\\([^\\n]+\\)\\n[ \\t]*\\}\\n?', '', e)
           emu.write_text(e)
+
+          # Seed new installs with the aggressive but compatibility-aware ARM64 preset.
+          # Existing user settings are never overwritten.
+          settings = Path("app/src/main/java/com/kira3/ametrine/data/SettingsRepository.kt")
+          ss = settings.read_text()
+          if "import com.kira3.ametrine.emucore.settings.PerformancePreset" not in ss:
+              ss = ss.replace(
+                  "import com.kira3.ametrine.emucore.settings.EmulatorSettings",
+                  "import com.kira3.ametrine.emucore.settings.EmulatorSettings\nimport com.kira3.ametrine.emucore.settings.PerformancePreset",
+                  1,
+              )
+          old = "SettingsJson.decode(read(globalFile()))"
+          new = """if (globalFile().isFile) {
+                  SettingsJson.decode(read(globalFile()))
+              } else {
+                  PerformancePreset.LowEnd.applyTo(
+                      EmulatorSettings(
+                          controls = EmulatorSettings().controls.copy(padOpacity = 82, padIdleSeconds = 0, stickMode = 0)
+                      )
+                  )
+              }"""
+          if old not in ss:
+              raise SystemExit("Could not locate SettingsRepository global defaults")
+          ss = ss.replace(old, new, 1)
+          settings.write_text(ss)
+
+          # Keep both physical virtual sticks visible. The right stick is the camera stick;
+          # do not replace it with a chord/gesture or floating touch zone.
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          e = e.replace(
+              "floatingSticks = settings?.controls?.stickMode == 1,",
+              "floatingSticks = false,",
+              1,
+          )
+          if "floatingSticks = false," not in e:
+              raise SystemExit("Could not lock visible left/right analog sticks")
+          emu.write_text(e)
+
+          # PSP Collection-inspired dark metallic controls with bronze rims and red press feedback.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          p = p.replace(
+              "private val Fill = Color.White.copy(alpha = 0.16f)\nprivate val FillPressed = Color.White.copy(alpha = 0.45f)\nprivate val Outline = Color.White.copy(alpha = 0.5f)\nprivate val Label = Color.White.copy(alpha = 0.85f)\n\nprivate val TriangleColor = Color(0xFF5FD6C2)\nprivate val CircleColor = Color(0xFFFF7A7A)\nprivate val CrossColor = Color(0xFF8DB8FF)\nprivate val SquareColor = Color(0xFFF59AD8)",
+              """private val Fill = Color(0xCC17191C)
+          private val FillPressed = Color(0xDD762B25)
+          private val Outline = Color(0xFFD0A36B)
+          private val Label = Color(0xFFF0E5D4)
+
+          private val TriangleColor = Color(0xFFE0B66F)
+          private val CircleColor = Color(0xFFD7C7AE)
+          private val CrossColor = Color(0xFFE8E0D3)
+          private val SquareColor = Color(0xFFB96A58)""",
+              1,
+          )
+          old_button = """            if (control.round) {
+                  drawCircle(fill, b.width / 2, b.center)
+                  drawCircle(Outline, b.width / 2, b.center, style = stroke)
+              } else {
+                  val corner = CornerRadius(b.height / 2)
+                  drawRoundRect(fill, b.topLeft, b.size, corner)
+                  drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
+              }"""
+          new_button = """            if (control.round) {
+                  val radius = b.width / 2f
+                  drawCircle(Color(0xFF08090B), radius, b.center)
+                  drawCircle(fill, radius * 0.91f, b.center)
+                  drawCircle(Color(0xFF5B5145), radius * 0.78f, b.center, style = Stroke(width = stroke.width * 0.75f))
+                  drawCircle(if (control.button in pressed) Color(0xFFFF6655) else Outline, radius * 0.94f, b.center, style = Stroke(width = stroke.width * 1.35f))
+                  drawCircle(Color(0x22FFFFFF), radius * 0.58f, b.center - Offset(radius * 0.16f, radius * 0.2f))
+              } else {
+                  val corner = CornerRadius(b.height / 2)
+                  drawRoundRect(Color(0xFF08090B), b.topLeft, b.size, corner)
+                  drawRoundRect(fill, b.topLeft + Offset(1f, 1f), Size(b.width - 2f, b.height - 2f), corner)
+                  drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
+              }"""
+          if old_button not in p:
+              raise SystemExit("Could not locate touch button drawing block")
+          p = p.replace(old_button, new_button, 1)
+          old_stick = """            drawCircle(Fill, control.radius, control.center)
+              drawCircle(Outline, control.radius, control.center, style = stroke)
+              val knob = control.center + value * (control.radius - knobRadius)
+              drawCircle(if (value != Offset.Zero) FillPressed else Fill, knobRadius, knob)
+              drawCircle(Outline, knobRadius, knob, style = stroke)"""
+          new_stick = """            drawCircle(Color(0xFF08090B), control.radius, control.center)
+              drawCircle(Color(0xFF292725), control.radius * 0.88f, control.center)
+              drawCircle(Outline, control.radius * 0.96f, control.center, style = stroke)
+              val knob = control.center + value * (control.radius - knobRadius)
+              drawCircle(if (value != Offset.Zero) FillPressed else Color(0xFF343536), knobRadius, knob)
+              drawCircle(if (value != Offset.Zero) Color(0xFFFF6655) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)"""
+          if old_stick not in p:
+              raise SystemExit("Could not locate right/left stick drawing block")
+          p = p.replace(old_stick, new_stick, 1)
+          # Give the camera stick a slightly larger, clearly separate hit target.
+          pad_layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
+          pl = pad_layout.read_text()
+          old_right = "add(TouchControl.Stick(PadStick.Right, Offset(w - m - 3.7f * u, stickY), 1.15f * u))"
+          new_right = "add(TouchControl.Stick(PadStick.Right, Offset(w - m - 3.3f * u, stickY), 1.25f * u))"
+          if old_right not in pl:
+              raise SystemExit("Could not locate landscape right analog stick")
+          pl = pl.replace(old_right, new_right, 1)
+          pad_layout.write_text(pl)
+          pad.write_text(p)
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
