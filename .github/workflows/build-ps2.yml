@@ -1064,7 +1064,7 @@ jobs:
               onDismiss: () -> Unit,
               onApply: (EmulatorSettings) -> Unit,
           ) {
-              val resolutions = listOf("auto", "1280x720", "1600x900", "1920x1080", "2560x1440")
+              val resolutions = listOf("auto", "1280x720", "1920x1080", "2560x1440")
               var resolution by remember(settings.output.screenResOverride) {
                   mutableStateOf(resolutions.indexOf(settings.output.screenResOverride).coerceAtLeast(0).toFloat())
               }
@@ -1078,7 +1078,7 @@ jobs:
                   text = {
                       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                           Text("РАЗРЕШЕНИЕ ВЫВОДА  •  ${resolutions[resolution.toInt()]}", color = Color(0xFFD5A66B))
-                          Slider(value = resolution, onValueChange = { resolution = it }, valueRange = 0f..4f, steps = 3)
+                          Slider(value = resolution, onValueChange = { resolution = it }, valueRange = 0f..3f, steps = 2)
                           Text("АППАРАТНОЕ МАСШТАБИРОВАНИЕ  •  ${String.format("%.2f", hardwareScale)}×", color = Color(0xFFD5A66B))
                           Slider(value = hardwareScale, onValueChange = { hardwareScale = it }, valueRange = 0.5f..2.5f, steps = 7)
                           Text("ФОРМАТ ЭКРАНА", color = Color(0xFFD5A66B))
@@ -1152,6 +1152,36 @@ jobs:
                       )
           """
           q = q.replace(marker, marker + "\n                      " + psp_button, 1)
+          # Match the PSP launcher navigation hierarchy: home, settings, community.
+          q = library.read_text()
+          nav_anchor = """                      horizontalAlignment = Alignment.CenterHorizontally,
+                  ) {"""
+          nav = """\n                      Row(
+                          Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                          horizontalArrangement = Arrangement.spacedBy(6.dp),
+                      ) {
+                          TextButton(onClick = {}) { Text("ГЛАВНАЯ") }
+                          TextButton(onClick = onOpenSettings) { Text("НАСТРОЙКИ") }
+                          TextButton(onClick = {
+                              runCatching {
+                                  context.startActivity(android.content.Intent(
+                                      android.content.Intent.ACTION_VIEW,
+                                      android.net.Uri.parse("https://t.me/portistarihigr"),
+                                  ))
+                              }
+                          }) { Text("СООБЩЕСТВО") }
+                      }
+                      Text(
+                          "HQ  /  THE GODS WILL FALL",
+                          color = Color(0xFFC45A50),
+                          style = MaterialTheme.typography.labelSmall,
+                          fontWeight = FontWeight.Bold,
+                      )
+          """
+          if nav_anchor in q and "HQ  /  THE GODS WILL FALL" not in q:
+              q = q.replace(nav_anchor, nav_anchor + nav, 1)
+          if "import androidx.compose.material3.TextButton" not in q:
+              q = q.replace("import androidx.compose.material3.Button", "import androidx.compose.material3.Button\\nimport androidx.compose.material3.TextButton", 1)
           library.write_text(q)
 
           # Allow Android 11+ to discover the installed PSP port package.
