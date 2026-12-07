@@ -128,138 +128,40 @@ class MainActivity : Activity() {
     private var collectionGame = "chains"
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     private fun showCollectionLauncher() {
-        val root = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xff100c0a.toInt(), 0xff352016.toInt(), 0xff120e0c.toInt())
-            )
+        val saved=getSharedPreferences("game",MODE_PRIVATE)
+        val root=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,intArrayOf(0xff080a0c.toInt(),0xff272b2e.toInt(),0xff090b0d.toInt()))}
+        val top=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
+        top.addView(android.widget.TextView(this).apply{text="GOD OF WAR  /  PSP COLLECTION";textSize=17f;letterSpacing=.12f;setTextColor(0xffe5e8ea.toInt());typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)},android.widget.LinearLayout.LayoutParams(0,dp(44),1f))
+        fun icon(g:String,action:()->Unit)=android.widget.TextView(this).apply{text=g;textSize=22f;gravity=android.view.Gravity.CENTER;setTextColor(0xffd9dfe2.toInt());background=android.graphics.drawable.GradientDrawable().apply{shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(0x332c3338);setStroke(dp(1),0xff596167.toInt())};setOnClickListener{action()}}
+        top.addView(icon("⚙"){showCollectionOptions()},android.widget.LinearLayout.LayoutParams(dp(42),dp(42)).apply{leftMargin=dp(8)})
+        top.addView(icon("➤"){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/portistarihigr")))}catch(_:Exception){}},android.widget.LinearLayout.LayoutParams(dp(42),dp(42)).apply{leftMargin=dp(8)})
+        root.addView(top)
+        root.addView(android.widget.TextView(this).apply{text="SELECT YOUR GAME";textSize=10f;letterSpacing=.24f;setTextColor(0xffaeb6bb.toInt());setPadding(dp(2),dp(8),0,dp(5))})
+        val scroll=android.widget.HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER}
+        val row=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.HORIZONTAL}
+        scroll.addView(row,android.widget.HorizontalScrollView.LayoutParams(-2,-1));root.addView(scroll,android.widget.LinearLayout.LayoutParams(-1,0,1f))
+        fun bg(ok:Boolean)=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,if(ok)intArrayOf(0xff55595b.toInt(),0xff1b2023.toInt(),0xff090b0d.toInt()) else intArrayOf(0xff373b3d.toInt(),0xff24282a.toInt(),0xff171a1c.toInt())).apply{cornerRadius=dp(3).toFloat();setStroke(dp(1),if(ok)0xffaab4ba.toInt() else 0xff596166.toInt())}
+        fun addGame(key:String,label:String){
+            val uri=saved.getString("uri_"+key,null);val ok=!uri.isNullOrBlank()
+            val card=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(13),dp(12),dp(13),dp(12));background=bg(ok);alpha=if(ok)1f else .62f}
+            row.addView(card,android.widget.LinearLayout.LayoutParams(dp(248),-1).apply{rightMargin=dp(12)})
+            val art=android.widget.FrameLayout(this).apply{setBackgroundColor(if(key=="ghost")0xff34383a.toInt() else 0xff493b35.toInt())}
+            card.addView(art,android.widget.LinearLayout.LayoutParams(-1,0,1f))
+            art.addView(android.widget.TextView(this).apply{text="GOD OF WAR";gravity=android.view.Gravity.CENTER;textSize=28f;setTextColor(if(ok)0xfff1eeee.toInt() else 0xff9a9fa2.toInt());typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD);setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),android.graphics.Color.BLACK)},android.widget.FrameLayout.LayoutParams(-1,-1))
+            card.addView(android.widget.TextView(this).apply{text=label;textSize=10f;letterSpacing=.12f;setTextColor(0xffd6dadd.toInt());setPadding(0,dp(9),0,dp(6))})
+            card.addView(android.widget.TextView(this).apply{text=if(ok)"ГОТОВО К ЗАПУСКУ" else "НЕДОСТАТОЧНО ФАЙЛОВ ДЛЯ ЗАПУСКА ИГРЫ, УСТАНОВИТЕ ИГРУ ИЛИ DLC";textSize=9f;minHeight=dp(34);setTextColor(if(ok)0xffb8c8b7.toInt() else 0xffb4b8ba.toInt())})
+            val play=android.widget.Button(this).apply{text=if(ok)"ИГРАТЬ" else "УСТАНОВИТЬ ИГРУ / DLC";isAllCaps=false;textSize=12f;setTextColor(0xfff1f3f4.toInt());background=android.graphics.drawable.GradientDrawable().apply{setColor(0xff30373b.toInt());setStroke(dp(1),0xff7c898f.toInt());cornerRadius=dp(2).toFloat()}}
+            card.addView(play,android.widget.LinearLayout.LayoutParams(-1,dp(42)))
+            play.setOnClickListener{collectionGame=key;selectedGame=uri?.let{Uri.parse(it)};saved.edit().putString("selected_game",key).apply();if(selectedGame==null)android.app.AlertDialog.Builder(this).setTitle("ИГРА НЕ НАЙДЕНА").setMessage("Для запуска нужно установить игру или DLC. Укажите папку с ISO, CSO или PBP.").setPositiveButton("ВЫБРАТЬ ПАПКУ"){_,_->openFolderPicker()}.setNegativeButton("ОТМЕНА",null).show() else playIntroThenContinue()}
+            card.setOnClickListener{play.performClick()}
         }
-        val header = android.widget.TextView(this).apply {
-            text = "GOD OF WAR"
-            setTextColor(0xffffd18a.toInt())
-            textSize = 27f
-            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
-            gravity = android.view.Gravity.CENTER
-            letterSpacing = .08f
-            setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), 0xff000000.toInt())
-        }
-        root.addView(header, android.widget.LinearLayout.LayoutParams(-1, dp(54)))
-        val subtitle = android.widget.TextView(this).apply {
-            text = "THE GOD OF WAR COLLECTION"
-            setTextColor(0xffc9b7a2.toInt()); textSize = 10f
-            gravity = android.view.Gravity.CENTER; letterSpacing = .28f
-        }
-        root.addView(subtitle, android.widget.LinearLayout.LayoutParams(-1, dp(20)))
-        val goldRule = android.view.View(this).apply {
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0x00d7a45b, 0xffd7a45b.toInt(), 0xfff4d39b.toInt(), 0xffd7a45b.toInt(), 0x00d7a45b)
-            )
-        }
-        val ruleLp = android.widget.LinearLayout.LayoutParams(-1, dp(2))
-        ruleLp.topMargin = dp(5)
-        root.addView(goldRule, ruleLp)
-
-        val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-        val rowLp = android.widget.LinearLayout.LayoutParams(-1, 0, 1f)
-        rowLp.topMargin = dp(10); rowLp.bottomMargin = dp(10)
-        root.addView(row, rowLp)
-
-        fun panelBackground(colors: IntArray): android.graphics.drawable.GradientDrawable =
-            android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors).apply {
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), 0xffc0925e.toInt())
-            }
-        fun actionButton(label: String, primary: Boolean): android.widget.Button =
-            android.widget.Button(this).apply {
-                text = label
-                isAllCaps = false
-                textSize = if (primary) 21f else 14f
-                setTextColor(if (primary) android.graphics.Color.WHITE else 0xffffe4c0.toInt())
-                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                background = android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    if (primary) intArrayOf(0xff493326.toInt(),0xff120f0d.toInt(),0xff493326.toInt())
-                    else intArrayOf(0xff38251c.toInt(),0xff17110e.toInt())
-                ).apply { cornerRadius = dp(5).toFloat(); setStroke(dp(1), if(primary) 0xffbd8952.toInt() else 0xff76543b.toInt()) }
-                stateListAnimator = null
-                minHeight = 0
-                minimumHeight = 0
-                setPadding(dp(5), dp(3), dp(5), dp(3))
-            }
-
-        fun addGame(key: String, edition: String, accent: Int, colors: IntArray) {
-            val col = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                gravity = android.view.Gravity.CENTER
-                setPadding(dp(9), dp(10), dp(9), dp(10))
-                background = panelBackground(colors)
-            }
-            val lp = android.widget.LinearLayout.LayoutParams(0, -1, 1f)
-            row.addView(col, lp)
-            val crest = android.widget.TextView(this).apply {
-                text = "GOD OF WAR"
-                setTextColor(accent); textSize = 19f
-                typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
-                gravity = android.view.Gravity.CENTER
-                setShadowLayer(dp(4).toFloat(), 0f, dp(2).toFloat(), android.graphics.Color.BLACK)
-            }
-            col.addView(crest, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
-            val editionText = android.widget.TextView(this).apply {
-                text = edition
-                setTextColor(0xffffe8cc.toInt()); textSize = 11f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                gravity = android.view.Gravity.CENTER
-                letterSpacing = .08f
-            }
-            col.addView(editionText, android.widget.LinearLayout.LayoutParams(-1, dp(30)))
-            val spacer = android.view.View(this)
-            col.addView(spacer, android.widget.LinearLayout.LayoutParams(1, 0, 1f))
-            val play = actionButton("Играть", true)
-            col.addView(play, android.widget.LinearLayout.LayoutParams(-1, dp(62)))
-            play.setOnClickListener {
-                collectionGame = key
-                selectedGame = getSharedPreferences("game", MODE_PRIVATE).getString("uri_" + key, null)?.let { Uri.parse(it) }
-                getSharedPreferences("game", MODE_PRIVATE).edit().putString("selected_game", key).apply()
-                if (selectedGame != null) playIntroThenContinue() else openFolderPicker()
-            }
-            val choose = actionButton("Указать образ игры", false)
-            val chooseLp = android.widget.LinearLayout.LayoutParams(-1, dp(48))
-            chooseLp.topMargin = dp(9)
-            col.addView(choose, chooseLp)
-            choose.setOnClickListener {
-                collectionGame = key
-                selectedGame = null
-                getSharedPreferences("game", MODE_PRIVATE).edit().putString("selected_game", key).apply()
-                openFolderPicker()
-            }
-            val saved = getSharedPreferences("game", MODE_PRIVATE).getString("uri_" + key, null)
-            val status = android.widget.TextView(this).apply {
-                text = if (saved.isNullOrBlank()) "ОБРАЗ НЕ ВЫБРАН" else "ОБРАЗ СОХРАНЁН"
-                setTextColor(if (saved.isNullOrBlank()) 0xffc5a58b.toInt() else 0xffa9c58f.toInt())
-                textSize = 9f; gravity = android.view.Gravity.CENTER
-            }
-            val statusLp = android.widget.LinearLayout.LayoutParams(-1, dp(25))
-            statusLp.topMargin = dp(4); col.addView(status, statusLp)
-        }
-        addGame("ghost", "GHOST OF SPARTA", 0xffe2d1c0.toInt(), intArrayOf(0xff35231d.toInt(),0xff17100e.toInt(),0xff241713.toInt()))
-        val divider = android.view.View(this).apply { setBackgroundColor(0xffd4142b.toInt()) }
-        val dividerLp = android.widget.LinearLayout.LayoutParams(dp(5), -1)
-        dividerLp.leftMargin = dp(5); dividerLp.rightMargin = dp(5)
-        row.addView(divider, dividerLp)
-        addGame("chains", "CHAINS OF OLYMPUS", 0xffffd18a.toInt(), intArrayOf(0xff47301e.toInt(),0xff1b120d.toInt(),0xff2b1b12.toInt()))
-
-        val bottom = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-        root.addView(bottom, android.widget.LinearLayout.LayoutParams(-1, dp(50)))
-        val options = actionButton("ОПЦИИ", false)
-        bottom.addView(options, android.widget.LinearLayout.LayoutParams(0, -1, 1f))
-        val exit = actionButton("ВЫХОД", false)
-        val exitLp = android.widget.LinearLayout.LayoutParams(0, -1, 1f)
-        exitLp.leftMargin = dp(8); bottom.addView(exit, exitLp)
-        options.setOnClickListener { showCollectionOptions() }
-        exit.setOnClickListener { finishAffinity() }
+        addGame("chains","CHAINS OF OLYMPUS");addGame("ghost","GHOST OF SPARTA")
+        val soon=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;gravity=android.view.Gravity.CENTER;setPadding(dp(13),dp(12),dp(13),dp(12));background=bg(false);alpha=.48f}
+        row.addView(soon,android.widget.LinearLayout.LayoutParams(dp(248),-1))
+        soon.addView(android.widget.TextView(this).apply{text="GOD OF WAR";gravity=android.view.Gravity.CENTER;textSize=25f;setTextColor(0xff989ea1.toInt());typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD)},android.widget.LinearLayout.LayoutParams(-1,0,1f))
+        soon.addView(android.widget.TextView(this).apply{text="COMING SOON";gravity=android.view.Gravity.CENTER;textSize=12f;letterSpacing=.2f;setTextColor(0xffc0c5c7.toInt())},android.widget.LinearLayout.LayoutParams(-1,dp(30)))
+        soon.addView(android.widget.TextView(this).apply{text="GOD OF WAR PS2 COLLECTION";gravity=android.view.Gravity.CENTER;textSize=9f;setTextColor(0xff999fa2.toInt())},android.widget.LinearLayout.LayoutParams(-1,dp(22)))
+        root.addView(android.widget.TextView(this).apply{text="GOD OF WAR PSP COLLECTION  •  OFFLINE GAME LIBRARY";setTextColor(0xff7f898e.toInt());textSize=9f;letterSpacing=.12f;gravity=android.view.Gravity.CENTER_VERTICAL},android.widget.LinearLayout.LayoutParams(-1,dp(28)))
         setContentView(root)
     }
 
