@@ -1181,7 +1181,7 @@ jobs:
           if nav_anchor in q and "HQ  /  THE GODS WILL FALL" not in q:
               q = q.replace(nav_anchor, nav_anchor + nav, 1)
           if "import androidx.compose.material3.TextButton" not in q:
-              q = q.replace("import androidx.compose.material3.Button", "import androidx.compose.material3.Button\\nimport androidx.compose.material3.TextButton", 1)
+              q = q.replace("import androidx.compose.material3.Button", "import androidx.compose.material3.Button" + chr(10) + "import androidx.compose.material3.TextButton", 1)
           library.write_text(q)
 
           # Allow Android 11+ to discover the installed PSP port package.
