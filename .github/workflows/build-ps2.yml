@@ -991,9 +991,21 @@ jobs:
                               },
                           )
                       }"""
-          if old_menu not in e:
-              raise SystemExit("Could not replace the previous in-game menu with the custom God of War menu")
-          e = e.replace(old_menu, new_menu, 1)
+          if old_menu in e:
+              e = e.replace(old_menu, new_menu, 1)
+          else:
+              # The earlier branding step strips the stock emulator menu call.
+              # Insert our custom overlay at the end of the existing in-game overlay stack.
+              anchor = """                    memoEdit?.let { target ->
+                          MemoDialog(
+                              initial = target.takeIf { it !== NewMemo },
+                              onSave = { title, text -> saveMemoEdit(target, title, text) },
+                              onDismiss = ::closeMemoEditor,
+                          )
+                      }"""
+              if anchor not in e:
+                  raise SystemExit("Could not find the in-game overlay stack for the custom God of War menu")
+              e = e.replace(anchor, anchor + "\\n" + new_menu, 1)
           e += """
 
           @Composable
