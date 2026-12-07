@@ -996,7 +996,7 @@ jobs:
           current_anchor = "                    val current = settings"
           if current_anchor not in e:
               raise SystemExit("Could not find the current settings binding inside the game overlay")
-          e = e.replace(current_anchor, current_anchor + "\\n" + new_menu, 1)
+          e = e.replace(current_anchor, current_anchor + "\n" + new_menu, 1)
           e += """
 
           @Composable
