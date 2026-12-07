@@ -203,10 +203,55 @@ jobs:
           new = """if (globalFile().isFile) {
                   SettingsJson.decode(read(globalFile()))
               } else {
-                  PerformancePreset.LowEnd.applyTo(
+                  val base = PerformancePreset.LowEnd.applyTo(
                       EmulatorSettings(
-                          controls = EmulatorSettings().controls.copy(padOpacity = 82, padIdleSeconds = 0, stickMode = 0)
+                          controls = EmulatorSettings().controls.copy(
+                              padOpacity = 90,
+                              padIdleSeconds = 0,
+                              stickMode = 0,
+                              padHaptics = true,
+                          )
                       )
+                  )
+                  base.copy(
+                      cpu = base.cpu.copy(
+                          vuNeonFusions = true,
+                          vuDeferredWrites = false,
+                          vuSkipStallSim = false,
+                          enableFastmem = true,
+                      ),
+                      frameLimit = base.frameLimit.copy(
+                          frameLimitEnable = true,
+                          nominalSpeedPercent = 100,
+                          fpsLimit = 60,
+                      ),
+                      audio = base.audio.copy(
+                          audioTimeStretch = false,
+                          audioBufferMs = 50,
+                          audioOutputLatencyMs = 20,
+                      ),
+                      display = base.display.copy(
+                          vsyncEnable = false,
+                          hwRov = false,
+                          hwAa1 = false,
+                      ),
+                      output = base.output.copy(
+                          renderer = "auto",
+                          upscaleFloat = 1.0f,
+                          hwScaler = 0,
+                          affinityMode = 7,
+                          performanceHint = true,
+                      ),
+                      graphics = base.graphics.copy(
+                          accurateBlendingUnit = 0,
+                          hwMipmap = false,
+                          textureFiltering = 0,
+                          displayBilinear = 0,
+                          texturePreloading = 1,
+                          fxaa = false,
+                          casMode = 0,
+                          upscaler = 0,
+                      ),
                   )
               }"""
           if old not in ss:
@@ -285,7 +330,7 @@ jobs:
           pad_layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
           pl = pad_layout.read_text()
           old_right = "add(TouchControl.Stick(PadStick.Right, Offset(w - m - 3.7f * u, stickY), 1.15f * u))"
-          new_right = "add(TouchControl.Stick(PadStick.Right, Offset(w - m - 3.3f * u, stickY), 1.25f * u))"
+          new_right = "add(TouchControl.Stick(PadStick.Right, Offset(w - m - 3.5f * u, stickY), 1.30f * u))"
           if old_right not in pl:
               raise SystemExit("Could not locate landscape right analog stick")
           pl = pl.replace(old_right, new_right, 1)
