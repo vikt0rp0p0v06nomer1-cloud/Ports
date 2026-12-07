@@ -476,6 +476,120 @@ jobs:
           th = th[:start_theme] + theme_block + th[end_theme:]
           theme.write_text(th)
           PY
+      - name: Apply PSP Collection camera-zone controls and menu polish
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # Replace the fixed right analog stick with a gesture zone in its old
+          # lower-right location. A short tap emits Circle; a drag drives PadStick.Right.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          s = pad.read_text()
+          if "class RightZone" not in s:
+              s = s.replace(
+                  "    var areaWidth = 0f\n",
+                  "    var areaWidth = 0f\n    var areaHeight = 0f\n",
+                  1,
+              )
+              s = s.replace(
+                  "        class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n",
+                  "        class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n        class RightZone(val origin: Offset, var value: Offset, var moved: Boolean = false) : Finger\n",
+                  1,
+              )
+              s = s.replace(
+                  "                    val hit = hitTest(controls, change.position)\n                    fingers[id] = when (hit) {",
+                  """                    val cameraCenter = Offset(areaWidth - layout!!.unit * 4.05f, areaHeight - layout!!.unit * 1.55f)
+                    val inCameraZone = (change.position - cameraCenter).getDistance() <= layout!!.unit * 1.38f
+                    if (inCameraZone) {
+                        fingers[id] = Finger.RightZone(change.position, Offset.Zero)
+                        change.consume()
+                        continue
+                    }
+                    val hit = hitTest(controls, change.position)
+                    fingers[id] = when (hit) {""",
+                  1,
+              )
+              s = s.replace(
+                  "                !change.pressed -> {\n                    if (fingers.remove(id) != null) change.consume()\n                }",
+                  """                !change.pressed -> {
+                    val ended = fingers.remove(id)
+                    if (ended is Finger.RightZone && !ended.moved) {
+                        sink.onButton(PadButton.Circle, true)
+                        sink.onButton(PadButton.Circle, false)
+                        onPress()
+                    }
+                    if (ended != null) change.consume()
+                }""",
+                  1,
+              )
+              s = s.replace(
+                  "                        is Finger.OnFloatingStick -> {\n                            val v = (change.position - finger.origin) / floatingRadius()\n                            val distance = v.getDistance()\n                            finger.value = if (distance > 1f) v / distance else v\n                        }",
+                  """                        is Finger.OnFloatingStick -> {
+                            val v = (change.position - finger.origin) / floatingRadius()
+                            val distance = v.getDistance()
+                            finger.value = if (distance > 1f) v / distance else v
+                        }
+                        is Finger.RightZone -> {
+                            val delta = change.position - finger.origin
+                            if (delta.getDistance() > layout!!.unit * 0.16f) finger.moved = true
+                            val v = delta / (layout!!.unit * 1.15f)
+                            val distance = v.getDistance()
+                            finger.value = if (distance > 1f) v / distance else v
+                        }""",
+                  1,
+              )
+              s = s.replace(
+                  "                is Finger.OnStick, is Finger.OnFloatingStick -> Unit",
+                  "                is Finger.OnStick, is Finger.OnFloatingStick, is Finger.RightZone -> Unit",
+                  1,
+              )
+              s = s.replace(
+                  "            val value = floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {",
+                  """            val cameraFinger = if (stick == PadStick.Right) fingers.values.firstNotNullOfOrNull { it as? Finger.RightZone } else null
+            val value = cameraFinger?.value ?: floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {""",
+                  1,
+              )
+              s = s.replace(
+                  "            tracker.areaWidth = size.width.toFloat()\n",
+                  "            tracker.areaWidth = size.width.toFloat()\n            tracker.areaHeight = size.height.toFloat()\n",
+                  1,
+              )
+              pad.write_text(s)
+
+          # The right stick is no longer drawn. Its former position remains an invisible
+          # camera/tap zone; the Circle face button is retained for conventional layouts.
+          layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
+          ls = layout.read_text()
+          ls = re.sub(
+              r"^\s*add\(TouchControl\.Stick\(PadStick\.Right, Offset\(w - m - 3\.7f \* u, stickY\), 1\.15f \* u\)\)\n",
+              "",
+              ls,
+              flags=re.M,
+          )
+          layout.write_text(ls)
+
+          # Keep the same full-screen landscape behaviour when the game activity resumes.
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          if "WindowCompat.setDecorFitsSystemWindows(window, false)" in e:
+              e = e.replace(
+                  "    private fun enterImmersiveMode() {",
+                  "    private fun enterImmersiveMode() {\n        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE",
+                  1,
+              )
+          emu.write_text(e)
+
+          # PSP Collection-style menu hierarchy and language, preserving the game library actions.
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          q = library.read_text()
+          q = q.replace('"GOD OF WAR",', '"GOD OF WAR  /  PSP COLLECTION",', 1)
+          q = q.replace('"THE GOD OF WAR COLLECTION",', '"PLAY THE LEGEND  /  THE GODS WILL FALL",', 1)
+          q = q.replace('"PLAYSTATION 2 • ARM64"', '"GOD OF WAR PS2 COLLECTION  •  OFFLINE GAME LIBRARY"', 1)
+          q = q.replace('"ОПЦИИ"', '"НАСТРОЙКИ"', 1)
+          library.write_text(q)
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: ./gradlew --build-cache --parallel --configure-on-demand --max-workers=2 --stacktrace :app:assembleDebug
