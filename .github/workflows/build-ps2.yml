@@ -288,15 +288,8 @@ jobs:
           private val SquareColor = Color(0xFFB96A58)""",
               1,
           )
-          old_button = """            if (control.round) {
-                drawCircle(fill, b.width / 2, b.center)
-                drawCircle(Outline, b.width / 2, b.center, style = stroke)
-            } else {
-                val corner = CornerRadius(b.height / 2)
-                drawRoundRect(fill, b.topLeft, b.size, corner)
-                drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
-            }""" + "\n"
-          new_button = """            if (control.round) {
+          button_pattern = r"(?s)            if \\(control\\.round\\) \\{.*?            \\}\\n            val label = labels\\[control\\.button\\]"
+          button_replacement = """            if (control.round) {
                   val radius = b.width / 2f
                   drawCircle(Color(0xFF08090B), radius, b.center)
                   drawCircle(fill, radius * 0.91f, b.center)
@@ -308,24 +301,22 @@ jobs:
                   drawRoundRect(Color(0xFF08090B), b.topLeft, b.size, corner)
                   drawRoundRect(fill, b.topLeft + Offset(1f, 1f), Size(b.width - 2f, b.height - 2f), corner)
                   drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
-              }"""
-          if old_button not in p:
+              }
+            val label = labels[control.button]"""
+          p, button_count = re.subn(button_pattern, button_replacement, p, count=1)
+          if button_count != 1:
               raise SystemExit("Could not locate touch button drawing block")
-          p = p.replace(old_button, new_button, 1)
-          old_stick = """            drawCircle(Fill, control.radius, control.center)
-            drawCircle(Outline, control.radius, control.center, style = stroke)
-            val knob = control.center + value * (control.radius - knobRadius)
-            drawCircle(if (value != Offset.Zero) FillPressed else Fill, knobRadius, knob)
-            drawCircle(Outline, knobRadius, knob, style = stroke)""" + "\n"
-          new_stick = """            drawCircle(Color(0xFF08090B), control.radius, control.center)
+
+          stick_pattern = r"(?s)            drawCircle\\(Fill, control\\.radius, control\\.center\\)\\n            drawCircle\\(Outline, control\\.radius, control\\.center, style = stroke\\)\\n            val knob = control\\.center \\+ value \\* \\(control\\.radius - knobRadius\\)\\n            drawCircle\\(if \\(value != Offset\\.Zero\\) FillPressed else Fill, knobRadius, knob\\)\\n            drawCircle\\(Outline, knobRadius, knob, style = stroke\\)"
+          stick_replacement = """            drawCircle(Color(0xFF08090B), control.radius, control.center)
               drawCircle(Color(0xFF292725), control.radius * 0.88f, control.center)
               drawCircle(Outline, control.radius * 0.96f, control.center, style = stroke)
               val knob = control.center + value * (control.radius - knobRadius)
               drawCircle(if (value != Offset.Zero) FillPressed else Color(0xFF343536), knobRadius, knob)
               drawCircle(if (value != Offset.Zero) Color(0xFFFF6655) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)"""
-          if old_stick not in p:
-              raise SystemExit("Could not locate right/left stick drawing block")
-          p = p.replace(old_stick, new_stick, 1)
+          p, stick_count = re.subn(stick_pattern, stick_replacement, p, count=1)
+          if stick_count != 1:
+              raise SystemExit("Could not locate analog stick drawing block")
           # Give the camera stick a slightly larger, clearly separate hit target.
           pad_layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
           pl = pad_layout.read_text()
