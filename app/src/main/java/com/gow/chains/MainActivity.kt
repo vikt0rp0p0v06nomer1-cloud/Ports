@@ -22,6 +22,8 @@ class MainActivity : Activity() {
     private var launcherTapLoaded = false
 
     private var lastLauncherTapAt = 0L
+    private val artworkCache = HashMap<String, android.graphics.Bitmap>()
+    private var lastStickNavAt = 0L
 
     private fun isClickableAt(view: View, x: Int, y: Int): Boolean {
         if (view.visibility != View.VISIBLE || view.alpha <= 0.05f) return false
@@ -50,8 +52,14 @@ class MainActivity : Activity() {
             when (event.keyCode) {
                 android.view.KeyEvent.KEYCODE_DPAD_CENTER,
                 android.view.KeyEvent.KEYCODE_ENTER,
-                android.view.KeyEvent.KEYCODE_BUTTON_A,
-                android.view.KeyEvent.KEYCODE_BUTTON_START -> playLauncherTap()
+                android.view.KeyEvent.KEYCODE_BUTTON_A -> {
+                    val focused = currentFocus
+                    if (focused != null && focused.isShown && focused.isEnabled && focused.isClickable) {
+                        playLauncherTap()
+                        focused.performClick()
+                        return true
+                    }
+                }
                 android.view.KeyEvent.KEYCODE_BUTTON_B,
                 android.view.KeyEvent.KEYCODE_BACK -> {
                     if (event.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_B) {
@@ -62,6 +70,30 @@ class MainActivity : Activity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (event.action == android.view.MotionEvent.ACTION_MOVE &&
+            event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) {
+            val hatX = event.getAxisValue(android.view.MotionEvent.AXIS_HAT_X)
+            val hatY = event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y)
+            val axisX = if (kotlin.math.abs(hatX) > .35f) hatX else event.getAxisValue(android.view.MotionEvent.AXIS_X)
+            val axisY = if (kotlin.math.abs(hatY) > .35f) hatY else event.getAxisValue(android.view.MotionEvent.AXIS_Y)
+            val direction = when {
+                axisX < -.55f -> View.FOCUS_LEFT
+                axisX > .55f -> View.FOCUS_RIGHT
+                axisY < -.55f -> View.FOCUS_UP
+                axisY > .55f -> View.FOCUS_DOWN
+                else -> 0
+            }
+            val now = android.os.SystemClock.uptimeMillis()
+            if (direction != 0 && now - lastStickNavAt > 180L) {
+                lastStickNavAt = now
+                currentFocus?.focusSearch(direction)?.requestFocus()
+                return true
+            }
+        }
+        return super.onGenericMotionEvent(event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,7 +136,7 @@ class MainActivity : Activity() {
     private fun showLaunchBackdrop() {
         val key = collectionGame
         val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
-        root.addView(CinematicArtView(this, key, true), FrameLayout.LayoutParams(-1, -1))
+        root.addView(gameplayArtwork(key), FrameLayout.LayoutParams(-1, -1))
         root.addView(View(this).apply {
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
@@ -302,6 +334,28 @@ class MainActivity : Activity() {
         launcherTapLoaded = false
         super.onDestroy()
     }
+    private fun artworkView(assetName: String): android.widget.ImageView {
+        val bitmap = artworkCache[assetName] ?: run {
+            val decoded = assets.open(assetName).use { input ->
+                android.graphics.BitmapFactory.decodeStream(input)
+            } ?: throw IllegalStateException("Missing launcher artwork: $assetName")
+            artworkCache[assetName] = decoded
+            decoded
+        }
+        return android.widget.ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            adjustViewBounds = false
+            contentDescription = null
+        }
+    }
+
+    private fun coverArtwork(key: String): android.widget.ImageView =
+        artworkView(if (key == "ghost") "gow_ghost_cover.webp" else "gow_chains_cover.webp")
+
+    private fun gameplayArtwork(key: String): android.widget.ImageView =
+        artworkView(if (key == "ghost") "gow_ghost_gameplay.webp" else "gow_chains_gameplay.webp")
+
     private fun showCollectionLauncher() {
         val saved=getSharedPreferences("game",MODE_PRIVATE)
         val root=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));background=CinematicBackdropDrawable()}
@@ -386,7 +440,7 @@ class MainActivity : Activity() {
             row.addView(card,android.widget.LinearLayout.LayoutParams(dp(248),-1).apply{rightMargin=dp(12)})
             val art=android.widget.FrameLayout(this).apply{clipToOutline=true;background=android.graphics.drawable.GradientDrawable().apply{cornerRadius=dp(2).toFloat()}}
             card.addView(art,android.widget.LinearLayout.LayoutParams(-1,0,1f))
-            art.addView(CinematicArtView(this,key,ok),android.widget.FrameLayout.LayoutParams(-1,-1))
+            art.addView(coverArtwork(key),android.widget.FrameLayout.LayoutParams(-1,-1))
             val artShade=android.view.View(this).apply{background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0x00101010,0x33101010,0xee08090a.toInt()))}
             art.addView(artShade,android.widget.FrameLayout.LayoutParams(-1,-1))
             art.addView(android.widget.TextView(this).apply{
@@ -418,7 +472,7 @@ class MainActivity : Activity() {
         collectionGame = key
         val title = if (key == "ghost") "GHOST OF SPARTA" else "CHAINS OF OLYMPUS"
         val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
-        root.addView(CinematicArtView(this, key, available), FrameLayout.LayoutParams(-1, -1))
+        root.addView(gameplayArtwork(key), FrameLayout.LayoutParams(-1, -1))
         root.addView(View(this).apply {
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
@@ -493,6 +547,8 @@ class MainActivity : Activity() {
         actions.addView(play, android.widget.LinearLayout.LayoutParams(dp(220), dp(48)))
         root.addView(actions, FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
         setContentView(root)
+        root.alpha = 0f
+        root.animate().alpha(1f).setDuration(260L).start()
         play.requestFocus()
     }
 
