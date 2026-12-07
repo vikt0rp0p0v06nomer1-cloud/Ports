@@ -389,7 +389,24 @@ class MainActivity : Activity() {
 
     private fun showCollectionLauncher() {
         val saved=getSharedPreferences("game",MODE_PRIVATE)
-        val root=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));background=CinematicBackdropDrawable()}
+        val root=android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+            background = try {
+                val image = android.graphics.BitmapFactory.decodeFile(
+                    java.io.File(ensureArtAssets(), "gow_menu_background.webp").absolutePath
+                ) ?: throw IllegalStateException("Invalid in-game background screenshot")
+                android.graphics.drawable.BitmapDrawable(resources, image).apply {
+                    gravity = android.view.Gravity.FILL
+                    colorFilter = android.graphics.PorterDuffColorFilter(
+                        0x9905080b.toInt(), android.graphics.PorterDuff.Mode.SRC_OVER
+                    )
+                }
+            } catch (error: Exception) {
+                android.util.Log.e("GOW_ART", "Could not load in-game menu screenshot", error)
+                android.graphics.drawable.ColorDrawable(0xff080a0d.toInt())
+            }
+        }
         val top=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
         top.addView(android.widget.TextView(this).apply{text="GOD OF WAR  /  PSP COLLECTION";textSize=17f;letterSpacing=.12f;setTextColor(0xffe5e8ea.toInt());typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)},android.widget.LinearLayout.LayoutParams(0,dp(44),1f))
         fun icon(g:String,action:()->Unit)=android.widget.TextView(this).apply{text=g;textSize=22f;gravity=android.view.Gravity.CENTER;setTextColor(0xffd9dfe2.toInt());background=android.graphics.drawable.GradientDrawable().apply{shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(0x332c3338);setStroke(dp(1),0xff596167.toInt())};setOnClickListener{playLauncherTap();action()}}
