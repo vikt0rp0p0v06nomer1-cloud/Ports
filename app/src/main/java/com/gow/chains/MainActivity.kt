@@ -144,7 +144,7 @@ class MainActivity : Activity() {
     }
     private fun showCollectionLauncher() {
         val saved=getSharedPreferences("game",MODE_PRIVATE)
-        val root=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,intArrayOf(0xff080a0c.toInt(),0xff272b2e.toInt(),0xff090b0d.toInt()))}
+        val root=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));background=CinematicBackdropDrawable()}
         val top=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
         top.addView(android.widget.TextView(this).apply{text="GOD OF WAR  /  PSP COLLECTION";textSize=17f;letterSpacing=.12f;setTextColor(0xffe5e8ea.toInt());typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)},android.widget.LinearLayout.LayoutParams(0,dp(44),1f))
         fun icon(g:String,action:()->Unit)=android.widget.TextView(this).apply{text=g;textSize=22f;gravity=android.view.Gravity.CENTER;setTextColor(0xffd9dfe2.toInt());background=android.graphics.drawable.GradientDrawable().apply{shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(0x332c3338);setStroke(dp(1),0xff596167.toInt())};setOnClickListener{playLauncherTap();action()}}
@@ -160,9 +160,19 @@ class MainActivity : Activity() {
             val uri=saved.getString("uri_"+key,null);val ok=!uri.isNullOrBlank() && runCatching { DocumentFile.fromSingleUri(this, Uri.parse(uri))?.exists() == true }.getOrDefault(false)
             val card=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(13),dp(12),dp(13),dp(12));background=bg(ok);alpha=if(ok)1f else .62f}
             row.addView(card,android.widget.LinearLayout.LayoutParams(dp(248),-1).apply{rightMargin=dp(12)})
-            val art=android.widget.FrameLayout(this).apply{setBackgroundColor(if(key=="ghost")0xff34383a.toInt() else 0xff493b35.toInt())}
+            val art=android.widget.FrameLayout(this).apply{clipToOutline=true;background=android.graphics.drawable.GradientDrawable().apply{cornerRadius=dp(2).toFloat()}}
             card.addView(art,android.widget.LinearLayout.LayoutParams(-1,0,1f))
-            art.addView(android.widget.TextView(this).apply{text="GOD OF WAR";gravity=android.view.Gravity.CENTER;textSize=28f;setTextColor(if(ok)0xfff1eeee.toInt() else 0xff9a9fa2.toInt());typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD);setShadowLayer(dp(5).toFloat(),0f,dp(2).toFloat(),android.graphics.Color.BLACK)},android.widget.FrameLayout.LayoutParams(-1,-1))
+            art.addView(CinematicArtView(this,key,ok),android.widget.FrameLayout.LayoutParams(-1,-1))
+            val artShade=android.view.View(this).apply{background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0x00101010,0x33101010,0xee08090a.toInt()))}
+            art.addView(artShade,android.widget.FrameLayout.LayoutParams(-1,-1))
+            art.addView(android.widget.TextView(this).apply{
+                text=if(key=="ghost")"GHOST OF SPARTA" else "CHAINS OF OLYMPUS"
+                gravity=android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+                setPadding(dp(8),0,dp(8),dp(13));textSize=19f;letterSpacing=.035f
+                setTextColor(if(ok)0xfff3eeee.toInt() else 0xff9b9fa1.toInt())
+                typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)
+                setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),android.graphics.Color.BLACK)
+            },android.widget.FrameLayout.LayoutParams(-1,-1))
             card.addView(android.widget.TextView(this).apply{text=label;textSize=10f;letterSpacing=.12f;setTextColor(0xffd6dadd.toInt());setPadding(0,dp(9),0,dp(6))})
             card.addView(android.widget.TextView(this).apply{text=if(ok)"ГОТОВО К ЗАПУСКУ" else "НЕДОСТАТОЧНО ФАЙЛОВ ДЛЯ ЗАПУСКА ИГРЫ, УСТАНОВИТЕ ИГРУ ИЛИ DLC";textSize=9f;minHeight=dp(34);setTextColor(if(ok)0xffb8c8b7.toInt() else 0xffb4b8ba.toInt())})
             val play=android.widget.Button(this).apply{text=if(ok)"ИГРАТЬ" else "УСТАНОВИТЬ ИГРУ / DLC";isAllCaps=false;textSize=12f;setTextColor(0xfff1f3f4.toInt());background=android.graphics.drawable.GradientDrawable().apply{setColor(0xff30373b.toInt());setStroke(dp(1),0xff7c898f.toInt());cornerRadius=dp(2).toFloat()}}
@@ -289,6 +299,81 @@ class MainActivity : Activity() {
             .setNegativeButton("ОТМЕНА", null)
             .show()
     }
+    // Original, offline-drawn key art: cinematic Greek-warrior silhouettes,
+    // ash, bronze architecture and restrained crimson lighting.
+    private inner class CinematicBackdropDrawable : android.graphics.drawable.Drawable() {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun draw(canvas: android.graphics.Canvas) {
+            val w=bounds.width().toFloat(); val h=bounds.height().toFloat()
+            p.shader=android.graphics.LinearGradient(0f,0f,w,h, intArrayOf(0xff080a0d.toInt(),0xff24272a.toInt(),0xff08090b.toInt()),null,android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,p); p.shader=null
+            p.shader=android.graphics.RadialGradient(w*.69f,h*.40f,w*.55f,intArrayOf(0x66a52d25,0x223b1718,0x00000000),null,android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,p);p.shader=null
+            // distant ruined columns
+            p.color=0x337e7770
+            for(i in 0..5){val x=w*(.43f+i*.105f);canvas.drawRect(x,h*.17f,x+w*.018f,h*.79f,p);canvas.drawRect(x-w*.008f,h*.16f,x+w*.026f,h*.20f,p)}
+            // warrior silhouette, deliberately abstract rather than a pasted logo
+            val cx=w*.70f; val cy=h*.43f
+            p.color=0xff111315.toInt()
+            canvas.drawOval(cx-w*.105f,cy-h*.28f,cx+w*.10f,cy+h*.03f,p)
+            val body=android.graphics.Path().apply{moveTo(cx-w*.12f,cy-h*.02f);lineTo(cx+w*.12f,cy-h*.02f);lineTo(cx+w*.22f,h*.92f);lineTo(cx-w*.20f,h*.92f);close()}
+            canvas.drawPath(body,p)
+            p.color=0xff202326.toInt()
+            canvas.drawOval(cx-w*.09f,cy-h*.30f,cx+w*.08f,cy-h*.05f,p)
+            p.color=0xff6e2927.toInt()
+            val slash=android.graphics.Path().apply{moveTo(cx+w*.06f,cy-h*.22f);lineTo(cx+w*.22f,cy-h*.31f);lineTo(cx+w*.20f,cy-h*.08f);lineTo(cx+w*.10f,cy+h*.04f);close()}
+            canvas.drawPath(slash,p)
+            // ash flecks and embers
+            for(i in 0..90){val x=((i*7919)%1000)/1000f*w;val y=((i*3571)%997)/997f*h;p.color=if(i%7==0)0x99b44a3e.toInt() else 0x557f8588;p.strokeWidth=if(i%7==0)2.2f else 1f;canvas.drawPoint(x,y,p)}
+            p.color=0x997d2524.toInt();p.strokeWidth=h*.006f
+            for(i in 0..4){val y=h*(.28f+i*.12f);canvas.drawLine(w*.02f,y,w*(.19f+i*.12f),y-h*.035f,p)}
+            p.shader=android.graphics.LinearGradient(0f,0f,0f,h,0x00101010,0xee050608.toInt(),android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,p);p.shader=null
+        }
+        override fun setAlpha(alpha:Int) {}
+        override fun setColorFilter(colorFilter:android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity()=android.graphics.PixelFormat.OPAQUE
+    }
+
+    private inner class CinematicArtView(context: android.content.Context, private val game:String, private val available:Boolean) : View(context) {
+        private val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas:android.graphics.Canvas) {
+            super.onDraw(canvas);val w=width.toFloat();val h=height.toFloat()
+            val ghost=game=="ghost"
+            val base=if(ghost)0xff55585a.toInt() else 0xff51352f.toInt()
+            p.shader=android.graphics.LinearGradient(0f,0f,w,h, intArrayOf(base,0xff17191c.toInt(),0xff08090b.toInt()),null,android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,p);p.shader=null
+            p.shader=android.graphics.RadialGradient(w*.53f,h*.35f,w*.7f,intArrayOf(if(ghost)0x668d9a9b else 0x77b34436,0x223c2827,0x00000000),null,android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,p);p.shader=null
+            // ruined temple ribs
+            p.color=0x558d8881
+            for(i in 0..4){val x=w*(.08f+i*.22f);canvas.drawRect(x,h*.03f,x+w*.025f,h*.86f,p);canvas.drawRect(x-w*.018f,h*.03f,x+w*.045f,h*.08f,p)}
+            val cx=w*.52f;val cy=h*.34f
+            // hood / helmet silhouette
+            p.color=0xff111315.toInt()
+            canvas.drawOval(cx-w*.20f,cy-h*.24f,cx+w*.18f,cy+h*.18f,p)
+            val helm=android.graphics.Path().apply{moveTo(cx-w*.19f,cy-h*.04f);lineTo(cx-w*.12f,cy-h*.25f);lineTo(cx,cy-h*.34f);lineTo(cx+w*.15f,cy-h*.22f);lineTo(cx+w*.20f,cy+h*.04f);lineTo(cx+w*.06f,cy+h*.20f);lineTo(cx-w*.13f,cy+h*.16f);close()}
+            p.color=if(ghost)0xff252a2d.toInt() else 0xff342522.toInt();canvas.drawPath(helm,p)
+            p.color=if(ghost)0xffb5b9b7.toInt() else 0xffb54a3d.toInt()
+            canvas.drawLine(cx-w*.10f,cy+h*.01f,cx+w*.12f,cy+h*.02f,p)
+            // torso and shoulder plates
+            p.color=0xff17191b.toInt()
+            val torso=android.graphics.Path().apply{moveTo(cx-w*.18f,cy+h*.13f);lineTo(cx+w*.17f,cy+h*.13f);lineTo(cx+w*.30f,h*.92f);lineTo(cx-w*.29f,h*.92f);close()}
+            canvas.drawPath(torso,p)
+            p.color=if(ghost)0xff737a7b.toInt() else 0xff7d3930.toInt()
+            canvas.drawOval(cx-w*.28f,cy+h*.10f,cx-w*.02f,cy+h*.34f,p);canvas.drawOval(cx+w*.02f,cy+h*.10f,cx+w*.28f,cy+h*.34f,p)
+            // diagonal chained blades
+            p.color=0xffc0a58a.toInt();p.strokeWidth=w*.018f
+            canvas.drawLine(cx-w*.34f,cy+h*.22f,cx-w*.02f,h*.91f,p)
+            canvas.drawLine(cx+w*.34f,cy+h*.22f,cx+w*.04f,h*.91f,p)
+            p.color=0xff7c2925.toInt();p.strokeWidth=w*.012f
+            for(i in 0..5){val x=((i*173)%100)/100f*w;val y=((i*293)%100)/100f*h;canvas.drawLine(x,y,x+w*.05f,y+h*.07f,p)}
+            p.shader=android.graphics.LinearGradient(0f,0f,0f,h,0x00101010,0xf006080a.toInt(),android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,p);p.shader=null
+            if(!available){canvas.drawColor(0x667b8083)}
+        }
+    }
+
     private fun openFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
