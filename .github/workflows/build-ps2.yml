@@ -250,8 +250,7 @@ jobs:
                 val corner = CornerRadius(b.height / 2)
                 drawRoundRect(fill, b.topLeft, b.size, corner)
                 drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
-            }
-          """
+            }""" + "\n"
           new_button = """            if (control.round) {
                   val radius = b.width / 2f
                   drawCircle(Color(0xFF08090B), radius, b.center)
@@ -272,8 +271,7 @@ jobs:
             drawCircle(Outline, control.radius, control.center, style = stroke)
             val knob = control.center + value * (control.radius - knobRadius)
             drawCircle(if (value != Offset.Zero) FillPressed else Fill, knobRadius, knob)
-            drawCircle(Outline, knobRadius, knob, style = stroke)
-          """
+            drawCircle(Outline, knobRadius, knob, style = stroke)""" + "\n"
           new_stick = """            drawCircle(Color(0xFF08090B), control.radius, control.center)
               drawCircle(Color(0xFF292725), control.radius * 0.88f, control.center)
               drawCircle(Outline, control.radius * 0.96f, control.center, style = stroke)
