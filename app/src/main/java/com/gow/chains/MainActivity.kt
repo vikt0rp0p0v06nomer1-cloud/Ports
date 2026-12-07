@@ -435,18 +435,18 @@ class MainActivity : Activity() {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(28), dp(16), dp(28), dp(24))
         }
-        info.addView(TextView(this).apply {
+        info.addView(android.widget.TextView(this).apply {
             text = "GOD OF WAR  /  PSP COLLECTION"
             textSize = 10f; letterSpacing = .2f; setTextColor(0xffd4a17b.toInt())
         })
-        info.addView(TextView(this).apply {
+        info.addView(android.widget.TextView(this).apply {
             text = title; textSize = 34f; letterSpacing = .025f
             setTextColor(0xfff4eee8.toInt())
             typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
             setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), android.graphics.Color.BLACK)
             setPadding(0, dp(7), 0, dp(8))
         })
-        info.addView(TextView(this).apply {
+        info.addView(android.widget.TextView(this).apply {
             text = if (key == "ghost")
                 "История Кратоса до событий оригинальной трилогии. Путешествие по мифологической Греции, сражения с богами и титанами."
             else
@@ -454,7 +454,7 @@ class MainActivity : Activity() {
             textSize = 14f; setTextColor(0xffe1e1df.toInt()); maxWidth = dp(520)
             setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), android.graphics.Color.BLACK)
         })
-        info.addView(TextView(this).apply {
+        info.addView(android.widget.TextView(this).apply {
             text = if (available) "СТАТУС  •  ИГРА УСТАНОВЛЕНА" else "СТАТУС  •  НУЖНЫ ФАЙЛЫ ИГРЫ / DLC"
             textSize = 10f; letterSpacing = .13f
             setTextColor(if (available) 0xffc4d5bd.toInt() else 0xffc2c6c8.toInt())
@@ -497,7 +497,13 @@ class MainActivity : Activity() {
 
     private fun showLauncherHome() {
         // Recreate the launcher surface without restarting the Activity.
-        onCreate(null)
+        recreate()
+    }
+
+    override fun onDestroy() {
+        launcherTapPool?.release()
+        launcherTapPool = null
+        super.onDestroy()
     }
 
     private fun showCollectionOptions() {
