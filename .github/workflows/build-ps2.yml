@@ -334,6 +334,119 @@ jobs:
               print("Landscape right-stick layout changed upstream; keeping native right analog stick")
           pad_layout.write_text(pl)
           pad.write_text(p)
+
+          # Match the PSP Collection's engraved metal button treatment: dark steel face,
+          # layered bronze/silver rings, specular highlight and red pressed-state rim.
+          if "import androidx.compose.ui.graphics.Brush" not in p:
+              p = p.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.Brush", 1)
+          old_face = """            if (control.round) {
+                  val radius = b.width / 2f
+                  drawCircle(Color(0xFF08090B), radius, b.center)
+                  drawCircle(fill, radius * 0.91f, b.center)
+                  drawCircle(Color(0xFF5B5145), radius * 0.78f, b.center, style = Stroke(width = stroke.width * 0.75f))
+                  drawCircle(if (control.button in pressed) Color(0xFFFF6655) else Outline, radius * 0.94f, b.center, style = Stroke(width = stroke.width * 1.35f))
+                  drawCircle(Color(0x22FFFFFF), radius * 0.58f, b.center - Offset(radius * 0.16f, radius * 0.2f))
+              } else {
+                  val corner = CornerRadius(b.height / 2)
+                  drawRoundRect(Color(0xFF08090B), b.topLeft, b.size, corner)
+                  drawRoundRect(fill, b.topLeft + Offset(1f, 1f), Size(b.width - 2f, b.height - 2f), corner)
+                  drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
+              }
+          """
+          new_face = """            val radius = min(b.width, b.height) / 2f
+              val center = b.center
+              if (control.round) {
+                  drawCircle(Color(0xFF050608), radius, center)
+                  drawCircle(Brush.radialGradient(
+                      listOf(Color(0xFF77736B), Color(0xFF343332), Color(0xFF111214)),
+                      center = center - Offset(radius * 0.22f, radius * 0.28f), radius = radius * 1.25f
+                  ), radius * 0.92f, center)
+                  drawCircle(Color(0xFF0B0C0E), radius * 0.79f, center, style = Stroke(width = stroke.width * 1.5f))
+                  drawCircle(Color(0xFFD0A36B), radius * 0.94f, center, style = Stroke(width = stroke.width * 1.4f))
+                  drawCircle(Color(0xFF6D5945), radius * 0.73f, center, style = Stroke(width = stroke.width * 0.65f))
+                  drawCircle(Color(0x26FFFFFF), radius * 0.52f, center - Offset(radius * 0.18f, radius * 0.23f))
+                  if (control.button in pressed) {
+                      drawCircle(Color(0x557D1717), radius * 0.84f, center)
+                      drawCircle(Color(0xFFE24B3E), radius * 0.95f, center, style = Stroke(width = stroke.width * 2f))
+                  }
+              } else {
+                  val corner = CornerRadius(b.height * 0.28f)
+                  drawRoundRect(Color(0xFF050608), b.topLeft, b.size, corner)
+                  drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF6A6258), Color(0xFF252424), Color(0xFF101113)), b.top, b.bottom), b.topLeft, b.size, corner)
+                  drawRoundRect(Color(0xFFD0A36B), b.topLeft, b.size, corner, style = Stroke(width = stroke.width * 1.2f))
+                  if (control.button in pressed) drawRoundRect(Color(0xFFE24B3E), b.topLeft, b.size, corner, style = Stroke(width = stroke.width * 2f))
+              }
+          """
+          if old_face in p:
+              p = p.replace(old_face, new_face, 1)
+          else:
+              print("Metal face surface already updated or upstream drawing changed")
+          # Replace colored toy-like glyphs with engraved ivory/bronze PS symbols.
+          p = p.replace("private val TriangleColor = Color(0xFFE0B66F)", "private val TriangleColor = Color(0xFFE8C58E)")
+          p = p.replace("private val CircleColor = Color(0xFFD7C7AE)", "private val CircleColor = Color(0xFFE8E0D3)")
+          p = p.replace("private val CrossColor = Color(0xFFE8E0D3)", "private val CrossColor = Color(0xFFE8E0D3)")
+          p = p.replace("private val SquareColor = Color(0xFFB96A58)", "private val SquareColor = Color(0xFFB96A58)")
+          # Use the same bronze/black material on both fixed analog sticks and their moving caps.
+          p = p.replace(
+              """            drawCircle(Color(0xFF08090B), control.radius, control.center)
+              drawCircle(Color(0xFF292725), control.radius * 0.88f, control.center)
+              drawCircle(Outline, control.radius * 0.96f, control.center, style = stroke)
+              val knob = control.center + value * (control.radius - knobRadius)
+              drawCircle(if (value != Offset.Zero) FillPressed else Color(0xFF343536), knobRadius, knob)
+              drawCircle(if (value != Offset.Zero) Color(0xFFFF6655) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)""",
+              """            drawCircle(Color(0xFF050608), control.radius, control.center)
+              drawCircle(Brush.radialGradient(listOf(Color(0xFF625D55), Color(0xFF252526), Color(0xFF0C0D0F)), center = control.center, radius = control.radius), control.radius * 0.91f, control.center)
+              drawCircle(Color(0xFFD0A36B), control.radius * 0.96f, control.center, style = stroke)
+              drawCircle(Color(0xFF090A0C), control.radius * 0.73f, control.center, style = Stroke(width = stroke.width))
+              val knob = control.center + value * (control.radius - knobRadius)
+              drawCircle(Brush.radialGradient(listOf(Color(0xFF77716A), Color(0xFF292829), Color(0xFF111214)), center = knob, radius = knobRadius), knobRadius, knob)
+              drawCircle(if (value != Offset.Zero) Color(0xFFE24B3E) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)""",
+              1,
+          )
+          pad.write_text(p)
+
+          # Full-bleed display: stretch the PS2 output to the entire landscape viewport,
+          # ignore cutout/system insets, and keep the touch layer aligned to that viewport.
+          settings = Path("app/src/main/java/com/kira3/ametrine/data/SettingsRepository.kt")
+          ss = settings.read_text()
+          ss = ss.replace("hwScaler = 0,\n                          affinityMode", "hwScaler = 0,\n                          aspectRatio = 0,\n                          affinityMode", 1)
+          ss = ss.replace("audioBufferMs = 50,\n                          audioOutputLatencyMs = 20,", "audioBufferMs = 70,\n                          audioOutputLatencyMs = 30,", 1)
+          settings.write_text(ss)
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          e = e.replace("gameAspect = settings?.output?.let { gameAspectOf(it.aspectRatio, it.customAspectRatio) },", "gameAspect = null,", 1)
+          # Hide Android bars and draw edge-to-edge even on recent Android versions.
+          anchor = "    override fun onCreate(savedInstanceState: Bundle?) {"
+          if anchor in e and "WindowCompat.setDecorFitsSystemWindows(window, false)" not in e:
+              e = e.replace(anchor, anchor + """
+                  requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                  WindowCompat.setDecorFitsSystemWindows(window, false)
+                  WindowInsetsControllerCompat(window, window.decorView).apply {
+                      hide(WindowInsetsCompat.Type.systemBars())
+                      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                  }
+                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+              """, 1)
+          emu.write_text(e)
+
+          # Present only player-facing settings groups, with God of War naming.
+          screen = Path("app/src/main/java/com/kira3/ametrine/ui/settings/SettingsScreen.kt")
+          q = screen.read_text()
+          q = q.replace("val categories = SettingsCategory.entries", "val categories = SettingsCategory.entries.filter { it in setOf(SettingsCategory.Graphics, SettingsCategory.Performance, SettingsCategory.Audio, SettingsCategory.Controls) }", 1)
+          q = q.replace("title = { Text(gameTitle ?: stringResource(R.string.settings_title), maxLines = 2) },", "title = { Text(if (gameTitle == null) \"GOD OF WAR PS2 COLLECTION\" else gameTitle, maxLines = 2, color = Color(0xFFFFD18A)) },", 1)
+          q = q.replace("containerColor = MaterialTheme.colorScheme.surfaceContainer,", "containerColor = Color(0xFF120D0A),", 1)
+          q = q.replace("Text(stringResource(category.title))", """Text(when (category) {
+                              SettingsCategory.Graphics -> "ИЗОБРАЖЕНИЕ"
+                              SettingsCategory.Performance -> "ПРОИЗВОДИТЕЛЬНОСТЬ"
+                              SettingsCategory.Audio -> "ЗВУК"
+                              SettingsCategory.Controls -> "УПРАВЛЕНИЕ"
+                              else -> stringResource(category.title)
+                          }, color = Color(0xFFFFE5C2))""", 1)
+          screen.write_text(q)
+          catalog = Path("app/src/main/java/com/kira3/ametrine/ui/settings/SettingsCatalog.kt")
+          cs = catalog.read_text()
+          cs = cs.replace("fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category)", "fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category).filterNot { it.advanced }", 1)
+          catalog.write_text(cs)
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
