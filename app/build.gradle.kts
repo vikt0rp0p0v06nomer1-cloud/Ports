@@ -1,10 +1,16 @@
-
 import java.net.URL
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 // Fetch the four licensed game-reference images during CI packaging.
 // They are bundled into the APK; the installed launcher works offline.
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("com.google.protobuf")
+}
+
 val prepareGodOfWarArtwork by tasks.registering {
     val assetsDir = layout.projectDirectory.dir("src/main/assets")
     outputs.file(assetsDir.file("gow_art.zip"))
@@ -45,11 +51,6 @@ tasks.matching { it.name == "preBuild" }.configureEach {
     dependsOn(prepareGodOfWarArtwork)
 }
 
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("com.google.protobuf")
-}
 android {
     namespace = "org.ppsspp.ppsspp"
     compileSdk = 35
