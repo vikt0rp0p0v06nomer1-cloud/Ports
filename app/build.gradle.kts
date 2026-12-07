@@ -21,6 +21,7 @@ val prepareGodOfWarArtwork by tasks.registering {
         val images = linkedMapOf(
             "gow_ghost_cover.webp" to "https://image.api.playstation.com/cdn/UP9000/CUSA01623_00/loRksslb1sxNXDDYbyr3rWVwDngHctUj.png",
             "gow_chains_cover.webp" to "https://pbs.twimg.com/media/GVsJTNxWMAAcRY0.jpg",
+            "gow_menu_background.webp" to "https://therealstooge.wordpress.com/wp-content/uploads/2016/03/289053-god-of-war-chains-of-olympus-psp-screenshot-one-of-the-many-1.png?w=1200",
         )
         val temp = File(layout.buildDirectory.dir("gow-artwork-download").get().asFile, "").apply { mkdirs() }
         val downloaded = linkedMapOf<String, java.io.File>()
