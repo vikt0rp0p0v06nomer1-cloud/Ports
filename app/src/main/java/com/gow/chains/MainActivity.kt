@@ -202,7 +202,11 @@ class MainActivity : Activity() {
         val layoutPrefs = getSharedPreferences("psp_layout", MODE_PRIVATE)
         val root = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(4))
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff151719.toInt(),0xff24272a.toInt(),0xff101214.toInt())
+            ).apply { cornerRadius=dp(8).toFloat(); setStroke(dp(1),0xff59413e.toInt()) }
         }
         val opacityLabel = android.widget.TextView(this).apply {
             text = "Прозрачность кнопок: " + (buttonPrefs.getFloat("controls_opacity", .82f) * 100).toInt() + "%"
@@ -224,6 +228,9 @@ class MainActivity : Activity() {
         fun toggle(label: String, keyName: String, default: Boolean): android.widget.CheckBox {
             val check = android.widget.CheckBox(this).apply {
                 text = label; isChecked = prefs.getBoolean(keyName, default)
+                setTextColor(0xffe0e3e4.toInt()); textSize=13f
+                buttonTintList=android.content.res.ColorStateList.valueOf(0xffb33b32.toInt())
+                setPadding(dp(3),dp(3),dp(3),dp(3))
             }
             root.addView(check)
             return check
@@ -232,11 +239,17 @@ class MainActivity : Activity() {
         val stretch = toggle("Заполнять весь экран", "stretch", true)
         val immersive = toggle("Скрывать системные панели", "immersive", true)
         val fps = toggle("Показывать FPS", "showFps", false)
-        val hideLR = android.widget.CheckBox(this).apply { text = "Скрыть Перекат и Блок (L и R)"; isChecked = buttonPrefs.getBoolean("hide_lr_buttons", false) }
+        val hideLR = android.widget.CheckBox(this).apply {
+            text = "Скрыть Перекат и Блок (L и R)"
+            isChecked = buttonPrefs.getBoolean("hide_lr_buttons", false)
+            setTextColor(0xffe0e3e4.toInt()); textSize=13f
+            buttonTintList=android.content.res.ColorStateList.valueOf(0xffb33b32.toInt())
+        }
         root.addView(hideLR)
         val controlsTitle = android.widget.TextView(this).apply {
-            text = "ОТОБРАЖЕНИЕ КНОПОК"; textSize = 12f
-            setTextColor(0xff9a252b.toInt()); setPadding(0,dp(10),0,dp(3))
+            text = "01  /  ОТОБРАЖЕНИЕ КНОПОК"; textSize = 12f; letterSpacing=.12f
+            setTextColor(0xffd05b4e.toInt()); setPadding(0,dp(13),0,dp(5))
+            typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)
         }
         root.addView(controlsTitle)
         val controlNames = arrayOf("Аналоговый стик","D-pad ↑","D-pad ↓","D-pad ←","D-pad →","L — блок","R — уклон","△ — сильная атака","○ — захват","× — прыжок","□ — обычная атака","START","SELECT")
@@ -247,8 +260,9 @@ class MainActivity : Activity() {
             }
         }
         val graphicsTitle = android.widget.TextView(this).apply {
-            text = "ГРАФИКА"; textSize = 12f
-            setTextColor(0xff9a252b.toInt()); setPadding(0,dp(10),0,dp(3))
+            text = "02  /  ГРАФИКА"; textSize = 12f; letterSpacing=.12f
+            setTextColor(0xffd05b4e.toInt()); setPadding(0,dp(13),0,dp(5))
+            typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)
         }
         root.addView(graphicsTitle)
         val autoFrameskip = toggle("Автоматическая компенсация кадров", "autoFrameskip", true)
@@ -271,7 +285,7 @@ class MainActivity : Activity() {
         root.addView(note)
         val settingsScroll = android.widget.ScrollView(this).apply { addView(root) }
         android.app.AlertDialog.Builder(this)
-            .setTitle("НАСТРОЙКИ • " + title.uppercase())
+            .setTitle("GOD OF WAR  /  НАСТРОЙКИ")
             .setView(settingsScroll)
             .setPositiveButton("СОХРАНИТЬ") { _, _ ->
                 prefs.edit()
