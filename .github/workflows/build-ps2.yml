@@ -713,7 +713,7 @@ jobs:
                           drawRoundRect(Color(0xFFD0A36B), b.topLeft, b.size, corner, style = stroke)
                       }
                       if (control.button == PadButton.L1 || control.button == PadButton.R1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {
-                          drawPspActionSymbol(control.button, b.center, b.width * 0.23f)
+                          drawPspActionSymbol(control.button, b.center, b.width * 0.5f * (if (isPressed) 0.91f else 1f))
                       } else {
                           val label = labels[control.button]
                           if (label != null) {
