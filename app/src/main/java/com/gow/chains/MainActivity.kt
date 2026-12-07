@@ -358,11 +358,17 @@ class MainActivity : Activity() {
     }
     private fun artworkView(assetName: String): android.widget.ImageView {
         val bitmap = artworkCache[assetName] ?: run {
-            val imageFile = java.io.File(ensureArtAssets(), assetName)
-            val decoded = android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath)
-                ?: throw IllegalStateException("Missing launcher artwork: $assetName")
-            artworkCache[assetName] = decoded
-            decoded
+            val decoded = try {
+                val imageFile = java.io.File(ensureArtAssets(), assetName)
+                android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath)
+            } catch (_: Exception) { null }
+            val safeBitmap = decoded ?: android.graphics.Bitmap.createBitmap(
+                2, 2, android.graphics.Bitmap.Config.ARGB_8888
+            ).apply {
+                eraseColor(if (assetName.contains("ghost")) 0xff344653.toInt() else 0xff56351f.toInt())
+            }
+            artworkCache[assetName] = safeBitmap
+            safeBitmap
         }
         return android.widget.ImageView(this).apply {
             setImageBitmap(bitmap)
