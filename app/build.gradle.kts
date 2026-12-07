@@ -1,4 +1,5 @@
 import java.net.URL
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -23,16 +24,18 @@ val prepareGodOfWarArtwork by tasks.registering {
             "gow_ghost_gameplay.webp" to "https://www.hookedgamers.com/images/1680/god_of_war_ghost_of_sparta/screenshot_psp_god_of_war_ghost_of_sparta026.jpg",
             "gow_chains_gameplay.webp" to "https://imagenes.20minutos.es/files/image_1920_1080/uploads/imagenes/2008/03/26/785389a.jpg"
         )
-        val temp = java.io.File(buildDir, "gow-artwork-download").apply { mkdirs() }
+        val temp = File(layout.buildDirectory.dir("gow-artwork-download").get().asFile, "").apply { mkdirs() }
         val downloaded = linkedMapOf<String, java.io.File>()
         images.forEach { (name, address) ->
-            val target = java.io.File(temp, name)
+            val target = File(temp, name)
             if (!target.isFile || target.length() < 2048L) {
                 URL(address).openConnection().apply {
                     connectTimeout = 20000
                     readTimeout = 30000
                     setRequestProperty("User-Agent", "Mozilla/5.0 AndroidLauncherBuild/1.0")
-                }.getInputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+                }.getInputStream().use { source ->
+                    target.outputStream().use { destination -> source.copyTo(destination) }
+                }
             }
             check(target.length() >= 2048L) { "Artwork download failed or empty: $name" }
             downloaded[name] = target
@@ -41,7 +44,7 @@ val prepareGodOfWarArtwork by tasks.registering {
         ZipOutputStream(archive.outputStream().buffered()).use { zip ->
             downloaded.forEach { (name, file) ->
                 zip.putNextEntry(ZipEntry(name))
-                file.inputStream().use { it.copyTo(zip) }
+                file.inputStream().use { source -> source.copyTo(zip) }
                 zip.closeEntry()
             }
         }
