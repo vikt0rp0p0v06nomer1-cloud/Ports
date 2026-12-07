@@ -127,12 +127,16 @@ class MainActivity : Activity() {
 
     private var collectionGame = "chains"
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+    private fun playLauncherTap() {
+        // Launcher-only UI feedback. GameActivity never calls this method.
+        window.decorView.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+    }
     private fun showCollectionLauncher() {
         val saved=getSharedPreferences("game",MODE_PRIVATE)
         val root=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,intArrayOf(0xff080a0c.toInt(),0xff272b2e.toInt(),0xff090b0d.toInt()))}
         val top=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
         top.addView(android.widget.TextView(this).apply{text="GOD OF WAR  /  PSP COLLECTION";textSize=17f;letterSpacing=.12f;setTextColor(0xffe5e8ea.toInt());typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)},android.widget.LinearLayout.LayoutParams(0,dp(44),1f))
-        fun icon(g:String,action:()->Unit)=android.widget.TextView(this).apply{text=g;textSize=22f;gravity=android.view.Gravity.CENTER;setTextColor(0xffd9dfe2.toInt());background=android.graphics.drawable.GradientDrawable().apply{shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(0x332c3338);setStroke(dp(1),0xff596167.toInt())};setOnClickListener{action()}}
+        fun icon(g:String,action:()->Unit)=android.widget.TextView(this).apply{text=g;textSize=22f;gravity=android.view.Gravity.CENTER;setTextColor(0xffd9dfe2.toInt());background=android.graphics.drawable.GradientDrawable().apply{shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(0x332c3338);setStroke(dp(1),0xff596167.toInt())};setOnClickListener{playLauncherTap();action()}}
         top.addView(icon("⚙"){showCollectionOptions()},android.widget.LinearLayout.LayoutParams(dp(42),dp(42)).apply{leftMargin=dp(8)})
         top.addView(icon("➤"){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/portistarihigr")))}catch(_:Exception){}},android.widget.LinearLayout.LayoutParams(dp(42),dp(42)).apply{leftMargin=dp(8)})
         root.addView(top)
@@ -152,7 +156,7 @@ class MainActivity : Activity() {
             card.addView(android.widget.TextView(this).apply{text=if(ok)"ГОТОВО К ЗАПУСКУ" else "НЕДОСТАТОЧНО ФАЙЛОВ ДЛЯ ЗАПУСКА ИГРЫ, УСТАНОВИТЕ ИГРУ ИЛИ DLC";textSize=9f;minHeight=dp(34);setTextColor(if(ok)0xffb8c8b7.toInt() else 0xffb4b8ba.toInt())})
             val play=android.widget.Button(this).apply{text=if(ok)"ИГРАТЬ" else "УСТАНОВИТЬ ИГРУ / DLC";isAllCaps=false;textSize=12f;setTextColor(0xfff1f3f4.toInt());background=android.graphics.drawable.GradientDrawable().apply{setColor(0xff30373b.toInt());setStroke(dp(1),0xff7c898f.toInt());cornerRadius=dp(2).toFloat()}}
             card.addView(play,android.widget.LinearLayout.LayoutParams(-1,dp(42)))
-            play.setOnClickListener{collectionGame=key;selectedGame=uri?.let{Uri.parse(it)};saved.edit().putString("selected_game",key).apply();if(selectedGame==null)android.app.AlertDialog.Builder(this).setTitle("ИГРА НЕ НАЙДЕНА").setMessage("Для запуска нужно установить игру или DLC. Укажите папку с ISO, CSO или PBP.").setPositiveButton("ВЫБРАТЬ ПАПКУ"){_,_->openFolderPicker()}.setNegativeButton("ОТМЕНА",null).show() else playIntroThenContinue()}
+            play.setOnClickListener{playLauncherTap();collectionGame=key;selectedGame=uri?.let{Uri.parse(it)};saved.edit().putString("selected_game",key).apply();if(selectedGame==null)android.app.AlertDialog.Builder(this).setTitle("ИГРА НЕ НАЙДЕНА").setMessage("Для запуска нужно установить игру или DLC. Укажите папку с ISO, CSO или PBP.").setPositiveButton("ВЫБРАТЬ ПАПКУ"){_,_->openFolderPicker()}.setNegativeButton("ОТМЕНА",null).show() else playIntroThenContinue()}
             card.setOnClickListener{play.performClick()}
         }
         addGame("chains","CHAINS OF OLYMPUS");addGame("ghost","GHOST OF SPARTA")
