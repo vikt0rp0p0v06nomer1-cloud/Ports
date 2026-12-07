@@ -884,9 +884,26 @@ jobs:
                       drawLine(Color(0xFF242326), center+Offset(-8*k,5*k), center+Offset(8*k,5*k), 2.1f*k)
                       drawLine(red, center+Offset(-16*k,-13*k), center+Offset(-12*k,-9*k), 2.5f*k)
                   }"""
-          if old not in p:
-              raise SystemExit("PSP action symbol block not found; refusing to ship duplicated Triangle/Square art")
-          p = p.replace(old, new, 1)
+          if old in p:
+              p = p.replace(old, new, 1)
+          else:
+              # Whitespace can differ after earlier patches; replace the complete Kotlin when-branch by brace depth.
+              branch_start = p.find("PadButton.Triangle, PadButton.Square -> {")
+              if branch_start < 0:
+                  raise SystemExit("PSP Triangle/Square symbol branch not found")
+              brace_start = p.find("{", branch_start)
+              depth = 0
+              branch_end = -1
+              for pos in range(brace_start, len(p)):
+                  if p[pos] == "{": depth += 1
+                  elif p[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          branch_end = pos + 1
+                          break
+              if branch_end < 0:
+                  raise SystemExit("Could not close PSP Triangle/Square symbol branch")
+              p = p[:branch_start] + new.strip("\\n") + p[branch_end:]
 
           # --- Right half: a short tap sends Circle; a drag sends the right-stick camera axis. ---
           p = p.replace(
@@ -1147,9 +1164,7 @@ jobs:
           """
           q = q.replace(marker, marker + "\n                      " + psp_button, 1)
           # Match the PSP launcher navigation hierarchy: home, settings, community.
-          q = library.read_text()
-          nav_anchor = """                      horizontalAlignment = Alignment.CenterHorizontally,
-                  ) {"""
+          nav_anchor = "horizontalAlignment = Alignment.CenterHorizontally,"
           nav = """\n                      Row(
                           Modifier.fillMaxWidth().padding(bottom = 8.dp),
                           horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1173,7 +1188,9 @@ jobs:
                       )
           """
           if nav_anchor in q and "HQ  /  THE GODS WILL FALL" not in q:
-              q = q.replace(nav_anchor, nav_anchor + nav, 1)
+              nav_pos = q.index(nav_anchor)
+              close_pos = q.index(") {", nav_pos) + 3
+              q = q[:close_pos] + nav + q[close_pos:]
           if "import androidx.compose.material3.TextButton" not in q:
               q = q.replace("import androidx.compose.material3.Button", "import androidx.compose.material3.Button" + chr(10) + "import androidx.compose.material3.TextButton", 1)
           library.write_text(q)
