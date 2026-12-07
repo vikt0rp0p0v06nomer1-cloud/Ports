@@ -288,8 +288,8 @@ jobs:
           private val SquareColor = Color(0xFFB96A58)""",
               1,
           )
-          button_pattern = r"""            if [(]control[.]round[)] [{].*?            [}]
-          val label = labels[[]control[.]button[]]"""
+          button_pattern = r"""[ ]*if [(]control[.]round[)] [{].*?[ ]*[}]
+          [ ]*val label = labels[[]control[.]button[]]"""
           button_replacement = """            if (control.round) {
                   val radius = b.width / 2f
                   drawCircle(Color(0xFF08090B), radius, b.center)
@@ -308,11 +308,11 @@ jobs:
           if button_count != 1:
               raise SystemExit("Could not locate touch button drawing block")
 
-          stick_pattern = r"""            drawCircle[(]Fill, control[.]radius, control[.]center[)]
-          drawCircle[(]Outline, control[.]radius, control[.]center, style = stroke[)]
-          val knob = control[.]center [+] value [*] [(]control[.]radius - knobRadius[)]
-          drawCircle[(]if [(]value != Offset[.]Zero[)] FillPressed else Fill, knobRadius, knob[)]
-          drawCircle[(]Outline, knobRadius, knob, style = stroke[)]"""
+          stick_pattern = r"""[ ]*drawCircle[(]Fill, control[.]radius, control[.]center[)]
+          [ ]*drawCircle[(]Outline, control[.]radius, control[.]center, style = stroke[)]
+          [ ]*val knob = control[.]center [+] value [*] [(]control[.]radius - knobRadius[)]
+          [ ]*drawCircle[(]if [(]value != Offset[.]Zero[)] FillPressed else Fill, knobRadius, knob[)]
+          [ ]*drawCircle[(]Outline, knobRadius, knob, style = stroke[)]"""
           stick_replacement = """            drawCircle(Color(0xFF08090B), control.radius, control.center)
               drawCircle(Color(0xFF292725), control.radius * 0.88f, control.center)
               drawCircle(Outline, control.radius * 0.96f, control.center, style = stroke)
