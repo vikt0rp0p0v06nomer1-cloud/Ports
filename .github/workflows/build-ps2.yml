@@ -348,6 +348,25 @@ jobs:
           else:
               print("Landscape right-stick layout changed upstream; keeping native right analog stick")
           pad_layout.write_text(pl)
+          # Make the left analog stick strictly four-way per finger: each touch
+          # can produce horizontal OR vertical input, never a diagonal combination.
+          stick_fn = r"""    private fun stickValue\(stick: TouchControl\.Stick, position: Offset\): Offset \{.*?^    \}"""
+          stick_body = """    private fun stickValue(stick: TouchControl.Stick, position: Offset): Offset {
+                  val v = (position - stick.center) / stick.radius
+                  val ax = kotlin.math.abs(v.x)
+                  val ay = kotlin.math.abs(v.y)
+                  return if (ax >= ay) {
+                      val x = v.x.coerceIn(-1f, 1f)
+                      Offset(x, 0f)
+                  } else {
+                      val y = v.y.coerceIn(-1f, 1f)
+                      Offset(0f, y)
+                  }
+              }"""
+          p, stick_matches = re.subn(stick_fn, lambda _: stick_body, p, count=1, flags=re.S | re.M)
+          if stick_matches != 1:
+              raise SystemExit("Could not locate the analog stick direction function")
+          pad.write_text(p)
           pad.write_text(p)
 
           # Match the PSP Collection's engraved metal button treatment: dark steel face,
