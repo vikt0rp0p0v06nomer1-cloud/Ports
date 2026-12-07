@@ -903,7 +903,7 @@ jobs:
                           break
               if branch_end < 0:
                   raise SystemExit("Could not close PSP Triangle/Square symbol branch")
-              p = p[:branch_start] + new.strip("\\n") + p[branch_end:]
+              p = p[:branch_start] + new.strip("\n") + p[branch_end:]
 
           # --- Right half: a short tap sends Circle; a drag sends the right-stick camera axis. ---
           p = p.replace(
@@ -927,36 +927,36 @@ jobs:
               h,
               r"^([ ]+)null -> \{.*?^\1\}",
               lambda ind: (
-                  ind + "null -> {\\n" +
-                  ind + "    if (!floating && change.position.x > areaWidth * 0.58f && change.position.y >= gameBottom) {\\n" +
-                  ind + "        Finger.OnCameraZone(change.position, change.position)\\n" +
-                  ind + "    } else {\\n" +
-                  ind + "        val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right\\n" +
-                  ind + "        val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }\\n" +
-                  ind + "        if (!floating || taken || change.position.y < gameBottom) continue\\n" +
-                  ind + "        Finger.OnFloatingStick(stick, change.position, Offset.Zero)\\n" +
-                  ind + "    }\\n" + ind + "}"
+                  ind + "null -> {\n" +
+                  ind + "    if (!floating && change.position.x > areaWidth * 0.58f && change.position.y >= gameBottom) {\n" +
+                  ind + "        Finger.OnCameraZone(change.position, change.position)\n" +
+                  ind + "    } else {\n" +
+                  ind + "        val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right\n" +
+                  ind + "        val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }\n" +
+                  ind + "        if (!floating || taken || change.position.y < gameBottom) continue\n" +
+                  ind + "        Finger.OnFloatingStick(stick, change.position, Offset.Zero)\n" +
+                  ind + "    }\n" + ind + "}"
               ),
               "down branch",
           )
           h = replace_branch(
               h,
               r"^([ ]+)!change\.pressed -> \{.*?^\1\}",
-              lambda ind: ind + "!change.pressed -> {\\n" + ind + "    if (fingers.remove(id) != null) change.consume()\\n" + ind + "}",
+              lambda ind: ind + "!change.pressed -> {\n" + ind + "    if (fingers.remove(id) != null) change.consume()\n" + ind + "}",
               "release branch",
           )
           h = replace_branch(
               h,
               r"^([ ]+)is Finger\.OnFloatingStick -> \{.*?^\1\}",
               lambda ind: (
-                  ind + "is Finger.OnFloatingStick -> {\\n" +
-                  ind + "    val v = (change.position - finger.origin) / floatingRadius()\\n" +
-                  ind + "    val distance = v.getDistance()\\n" +
-                  ind + "    finger.value = if (distance > 1f) v / distance else v\\n" +
-                  ind + "}\\n" +
-                  ind + "is Finger.OnCameraZone -> {\\n" +
-                  ind + "    finger.current = change.position\\n" +
-                  ind + "    if ((change.position - finger.origin).getDistance() > (layout?.unit ?: 40f) * 0.22f) finger.moved = true\\n" +
+                  ind + "is Finger.OnFloatingStick -> {\n" +
+                  ind + "    val v = (change.position - finger.origin) / floatingRadius()\n" +
+                  ind + "    val distance = v.getDistance()\n" +
+                  ind + "    finger.value = if (distance > 1f) v / distance else v\n" +
+                  ind + "}\n" +
+                  ind + "is Finger.OnCameraZone -> {\n" +
+                  ind + "    finger.current = change.position\n" +
+                  ind + "    if ((change.position - finger.origin).getDistance() > (layout?.unit ?: 40f) * 0.22f) finger.moved = true\n" +
                   ind + "}"
               ),
               "movement branch",
@@ -967,7 +967,7 @@ jobs:
           # and the same pointer becomes the right analog camera axis.
           p, count = re.subn(
               r"(?m)^([ ]*)is Finger\.OnStick, is Finger\.OnFloatingStick -> Unit$",
-              lambda m: m.group(0) + "\\n" + m.group(1) + "is Finger.OnCameraZone -> if (!finger.moved) add(PadButton.Circle)",
+              lambda m: m.group(0) + "\n" + m.group(1) + "is Finger.OnCameraZone -> if (!finger.moved) add(PadButton.Circle)",
               p,
               count=1,
           )
@@ -976,16 +976,16 @@ jobs:
           value_pattern = r"^([ ]*)val value = floatingFinger\?\.value \?: fingers\.values\.firstNotNullOfOrNull \{.*?^\1\} \?: Offset\.Zero"
           def camera_value(ind):
               return (
-                  ind + "val cameraFinger = if (stick == PadStick.Right) fingers.values.firstNotNullOfOrNull {\\n" +
-                  ind + "    (it as? Finger.OnCameraZone)?.takeIf { f -> f.moved }\\n" +
-                  ind + "} else null\\n" +
-                  ind + "val cameraValue = cameraFinger?.let { finger ->\\n" +
-                  ind + "    val raw = (finger.current - finger.origin) / ((layout?.unit ?: 40f) * 2.2f)\\n" +
-                  ind + "    val distance = raw.getDistance()\\n" +
-                  ind + "    if (distance > 1f) raw / distance else raw\\n" +
-                  ind + "}\\n" +
-                  ind + "val value = cameraValue ?: floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {\\n" +
-                  ind + "    (it as? Finger.OnStick)?.takeIf { f -> f.stick.stick == stick }?.value\\n" +
+                  ind + "val cameraFinger = if (stick == PadStick.Right) fingers.values.firstNotNullOfOrNull {\n" +
+                  ind + "    (it as? Finger.OnCameraZone)?.takeIf { f -> f.moved }\n" +
+                  ind + "} else null\n" +
+                  ind + "val cameraValue = cameraFinger?.let { finger ->\n" +
+                  ind + "    val raw = (finger.current - finger.origin) / ((layout?.unit ?: 40f) * 2.2f)\n" +
+                  ind + "    val distance = raw.getDistance()\n" +
+                  ind + "    if (distance > 1f) raw / distance else raw\n" +
+                  ind + "}\n" +
+                  ind + "val value = cameraValue ?: floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {\n" +
+                  ind + "    (it as? Finger.OnStick)?.takeIf { f -> f.stick.stick == stick }?.value\n" +
                   ind + "} ?: Offset.Zero"
               )
           p = re.sub(value_pattern, lambda m: camera_value(m.group(1)), p, count=1, flags=re.MULTILINE | re.DOTALL)
