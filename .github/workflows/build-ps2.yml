@@ -13,6 +13,12 @@ jobs:
     name: Build PS2 emulator app (ARM64)
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout God of War Collection assets
+        uses: actions/checkout@v4
+        with:
+          repository: vikt0rp0p0v06nomer1-cloud/Ports
+          ref: main
+          path: ports-assets
       - name: Checkout Ametrine PS2 frontend
         uses: actions/checkout@v4
         with:
@@ -46,6 +52,15 @@ jobs:
         run: |
           chmod +x gradlew scripts/setup-armsx2.sh
           ./scripts/setup-armsx2.sh
+      - name: Install optional God of War intro video
+        run: |
+          mkdir -p ps2-source/app/src/main/assets
+          if [ -f ports-assets/assets/gow-ps2/intro.mp4 ]; then
+            cp ports-assets/assets/gow-ps2/intro.mp4 ps2-source/app/src/main/assets/intro.mp4
+            echo "God of War intro video installed"
+          else
+            echo "No custom intro.mp4 supplied; build will use the built-in launch flow"
+          fi
       - name: Rebrand as God of War PS2 Collection
         working-directory: ps2-source
         run: |
@@ -589,6 +604,23 @@ jobs:
           q = q.replace('"PLAYSTATION 2 • ARM64"', '"GOD OF WAR PS2 COLLECTION  •  OFFLINE GAME LIBRARY"', 1)
           q = q.replace('"ОПЦИИ"', '"НАСТРОЙКИ"', 1)
           library.write_text(q)
+          PY
+      - name: Force God of War touch controls on-screen
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          s = p.read_text()
+          old = "touchPadVisible = !isControllerConnected()"
+          if old in s:
+              s = s.replace(old, "touchPadVisible = true", 1)
+          old = "gamepad.onControllerUsed = { touchPadVisible = false }"
+          if old in s:
+              s = s.replace(old, "gamepad.onControllerUsed = { touchPadVisible = true }", 1)
+          if "touchPadVisible = true" not in s:
+              raise SystemExit("Could not enable the in-game touch control overlay")
+          p.write_text(s)
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
