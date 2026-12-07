@@ -299,8 +299,19 @@ class MainActivity : Activity() {
         return directory
     }
 
+    private fun launcherTapFile(): java.io.File {
+        val target = java.io.File(cacheDir, "Vibor.mp3")
+        if (!target.isFile || target.length() < 512L) {
+            assets.open("Vibor.mp3").use { input ->
+                java.io.FileOutputStream(target).use { output -> input.copyTo(output) }
+            }
+        }
+        return target
+    }
+
     private fun initLauncherTapSound() {
         try {
+            val tapFile = launcherTapFile()
             val attributes = android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -313,10 +324,7 @@ class MainActivity : Activity() {
             pool.setOnLoadCompleteListener { _, sampleId, status ->
                 if (sampleId == launcherTapSoundId && status == 0) launcherTapLoaded = true
             }
-            val tapFile = java.io.File(ensureArtAssets(), "Vibor.ogg")
-            if (tapFile.isFile && tapFile.length() >= 512L) {
-                launcherTapSoundId = pool.load(tapFile.absolutePath, 1)
-            }
+            launcherTapSoundId = pool.load(tapFile.absolutePath, 1)
         } catch (_: Exception) {
             launcherTapLoaded = false
         }
@@ -328,17 +336,14 @@ class MainActivity : Activity() {
         lastLauncherTapAt = now
         val pool = launcherTapPool
         if (pool != null && launcherTapLoaded && launcherTapSoundId != 0) {
-            val stream = pool.play(launcherTapSoundId, 1f, 1f, 1, 0, 1f)
-            if (stream != 0) return
+            if (pool.play(launcherTapSoundId, 1f, 1f, 1, 0, 1f) != 0) return
         }
-        // Do not silently drop taps while SoundPool is still decoding the MP3.
-        // MediaPlayer is the reliable fallback and releases itself after playback.
+        // Decode from the actual bundled Vibor.mp3; do not depend on a missing art ZIP.
         try {
-            val tapFile = java.io.File(ensureArtAssets(), "Vibor.ogg")
-            if (!tapFile.isFile || tapFile.length() < 512L) return
+            val tapFile = launcherTapFile()
             android.media.MediaPlayer().apply {
                 setAudioAttributes(android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build())
                 setDataSource(tapFile.absolutePath)
