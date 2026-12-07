@@ -501,12 +501,6 @@ class MainActivity : Activity() {
         recreate()
     }
 
-    override fun onDestroy() {
-        launcherTapPool?.release()
-        launcherTapPool = null
-        super.onDestroy()
-    }
-
     private fun showCollectionOptions() {
         val key = getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") ?: "chains"
         val title = if (key == "ghost") "GHOST OF SPARTA" else "CHAINS OF OLYMPUS"
