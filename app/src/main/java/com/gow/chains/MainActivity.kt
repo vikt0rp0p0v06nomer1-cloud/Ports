@@ -166,13 +166,9 @@ class MainActivity : Activity() {
     }
 
     private fun showCollectionOptions() {
-        val games = arrayOf("Chains of Olympus", "Ghost of Sparta")
-        val keys = arrayOf("chains", "ghost")
-        android.app.AlertDialog.Builder(this)
-            .setTitle("ОПЦИИ • ВЫБОР ИГРЫ")
-            .setItems(games) { _, which -> showGameOptions(keys[which], games[which]) }
-            .setNegativeButton("ЗАКРЫТЬ", null)
-            .show()
+        val key = getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") ?: "chains"
+        val title = if (key == "ghost") "GHOST OF SPARTA" else "CHAINS OF OLYMPUS"
+        showGameOptions(key, title)
     }
 
     private fun showGameOptions(key: String, title: String) {
@@ -213,6 +209,32 @@ class MainActivity : Activity() {
         val fps = toggle("Показывать FPS", "showFps", false)
         val hideLR = android.widget.CheckBox(this).apply { text = "Скрыть Перекат и Блок (L и R)"; isChecked = buttonPrefs.getBoolean("hide_lr_buttons", false) }
         root.addView(hideLR)
+        val controlsTitle = android.widget.TextView(this).apply {
+            text = "ОТОБРАЖЕНИЕ КНОПОК"; textSize = 12f
+            setTextColor(0xff9a252b.toInt()); setPadding(0,dp(10),0,dp(3))
+        }
+        root.addView(controlsTitle)
+        val controlNames = arrayOf("Аналоговый стик","D-pad ↑","D-pad ↓","D-pad ←","D-pad →","L — блок","R — уклон","△ — сильная атака","○ — захват","× — прыжок","□ — обычная атака","START","SELECT")
+        val controlChecks = controlNames.mapIndexed { index, label ->
+            android.widget.CheckBox(this).apply {
+                text = label; isChecked = buttonPrefs.getBoolean("show_control_" + index, true)
+                root.addView(this)
+            }
+        }
+        val graphicsTitle = android.widget.TextView(this).apply {
+            text = "ГРАФИКА"; textSize = 12f
+            setTextColor(0xff9a252b.toInt()); setPadding(0,dp(10),0,dp(3))
+        }
+        root.addView(graphicsTitle)
+        val autoFrameskip = toggle("Автоматическая компенсация кадров", "autoFrameskip", true)
+        val vsync = toggle("Синхронизация кадров", "vsync", true)
+        val highQuality = toggle("Высокая точность цвета", "trueColor", true)
+        val mipmaps = toggle("Mipmapping текстур", "mipmaps", false)
+        val skipEffects = toggle("Пропуск тяжёлых буферных эффектов", "skipBufferEffects", true)
+        val resolutionLabel = android.widget.TextView(this).apply { text = "Разрешение рендеринга"; textSize = 12f }
+        root.addView(resolutionLabel)
+        val resolution = android.widget.SeekBar(this).apply { max = 3; progress = prefs.getInt("resolution", 1).coerceIn(0,3) }
+        root.addView(resolution)
         val note = android.widget.TextView(this).apply {
             text = "Раскладка кнопок, их размер и расположение редактируются во время игры через кнопку «МЕНЮ». Раскладка и прозрачность кнопок общие для обеих частей; остальные параметры сохраняются отдельно."
             textSize = 11f; setTextColor(0xff777777.toInt()); setPadding(0,dp(8),0,0)
@@ -227,8 +249,17 @@ class MainActivity : Activity() {
                     .putBoolean("stretch", stretch.isChecked)
                     .putBoolean("immersive", immersive.isChecked)
                     .putBoolean("showFps", fps.isChecked)
+                    .putBoolean("autoFrameskip", autoFrameskip.isChecked)
+                    .putBoolean("vsync", vsync.isChecked)
+                    .putBoolean("trueColor", highQuality.isChecked)
+                    .putBoolean("mipmaps", mipmaps.isChecked)
+                    .putBoolean("skipBufferEffects", skipEffects.isChecked)
+                    .putInt("resolution", resolution.progress)
+                    .putBoolean("midrange_profile_v6", true)
                     .apply()
-                buttonPrefs.edit().putFloat("controls_opacity", (opacity.progress + 20) / 100f).putBoolean("hide_lr_buttons", hideLR.isChecked).apply()
+                val controlEdit = buttonPrefs.edit().putFloat("controls_opacity", (opacity.progress + 20) / 100f).putBoolean("hide_lr_buttons", hideLR.isChecked)
+                controlChecks.forEachIndexed { index, check -> controlEdit.putBoolean("show_control_" + index, check.isChecked) }
+                controlEdit.apply()
                 layoutPrefs.edit().putBoolean("shared_game_layout", true).apply()
             }
             .setNegativeButton("ОТМЕНА", null)
