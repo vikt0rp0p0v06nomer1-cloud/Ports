@@ -1211,6 +1211,10 @@ jobs:
               ind + "}\n"
           )
           q = q[:match.start()] + carousel + q[match.end():]
+          q = q.replace("ТРЕБУЕТСЯ BIOS PLAYSTATION 2", "ТРЕБУЕТСЯ СИСТЕМНЫЙ ФАЙЛ")
+          q = q.replace("Добавь свой BIOS один раз — приложение сохранит его для следующих запусков.", "Добавь системный файл один раз — приложение сохранит его для следующих запусков.")
+          q = q.replace("УСТАНОВИТЬ BIOS", "УСТАНОВИТЬ")
+          q = q.replace('Text("BIOS")', 'Text("СИСТЕМНЫЙ ФАЙЛ")')
           library.write_text(q)
 
           # Allow Android 11+ to discover the installed PSP port package.
