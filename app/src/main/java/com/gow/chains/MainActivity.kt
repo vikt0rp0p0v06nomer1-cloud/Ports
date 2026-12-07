@@ -21,6 +21,49 @@ class MainActivity : Activity() {
     private var launcherTapSoundId: Int = 0
     private var launcherTapLoaded = false
 
+    private var lastLauncherTapAt = 0L
+
+    private fun isClickableAt(view: View, x: Int, y: Int): Boolean {
+        if (view.visibility != View.VISIBLE || view.alpha <= 0.05f) return false
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        if (x < location[0] || y < location[1] ||
+            x >= location[0] + view.width || y >= location[1] + view.height) return false
+        if (view is android.view.ViewGroup) {
+            for (i in view.childCount - 1 downTo 0) {
+                if (isClickableAt(view.getChildAt(i), x, y)) return true
+            }
+        }
+        return view.isClickable || view.isFocusable
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+            val root = window.decorView
+            if (isClickableAt(root, event.rawX.toInt(), event.rawY.toInt())) playLauncherTap()
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            when (event.keyCode) {
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+                android.view.KeyEvent.KEYCODE_ENTER,
+                android.view.KeyEvent.KEYCODE_BUTTON_A,
+                android.view.KeyEvent.KEYCODE_BUTTON_START -> playLauncherTap()
+                android.view.KeyEvent.KEYCODE_BUTTON_B,
+                android.view.KeyEvent.KEYCODE_BACK -> {
+                    if (event.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_B) {
+                        onBackPressed()
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initLauncherTapSound()
@@ -171,10 +214,29 @@ class MainActivity : Activity() {
     }
 
     private fun playLauncherTap() {
-        // The supplied Vibor.mp3 is played only by launcher controls, never by gameplay.
+        // Debounce explicit click listeners against the central touch dispatcher.
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastLauncherTapAt < 85L) return
+        lastLauncherTapAt = now
         val pool = launcherTapPool
         if (pool != null && launcherTapLoaded && launcherTapSoundId != 0) {
-            pool.play(launcherTapSoundId, 0.85f, 0.85f, 1, 0, 1f)
+            val stream = pool.play(launcherTapSoundId, 1f, 1f, 1, 0, 1f)
+            if (stream == 0) {
+                // SoundPool can reject a stream while decoding or under transient load.
+                try {
+                    val tapFile = java.io.File(cacheDir, "Vibor.mp3")
+                    if (tapFile.isFile) android.media.MediaPlayer().apply {
+                        setAudioAttributes(android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        setDataSource(tapFile.absolutePath)
+                        setOnCompletionListener { it.release() }
+                        setOnErrorListener { player, _, _ -> player.release(); true }
+                        prepare()
+                        start()
+                    }
+                } catch (_: Exception) {}
+            }
         }
     }
 
