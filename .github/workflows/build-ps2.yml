@@ -1683,13 +1683,38 @@ jobs:
               raise SystemExit("A fixed right-stick control remains")
           
           # Replace each connected D-pad with four independently captured buttons.
-          # Accept the actual PSP layout's at(x,y) expression and other center forms.
-          pattern = re.compile(r"(?m)^(\\s*)add\\(TouchControl\\.DPad\\((.*),\\s*([0-9.]+f\\s*\\*\\s*u)\\)\\)\\s*$")
-          matches = list(pattern.finditer(q))
-          if not matches:
+          # Parse the Kotlin expression by balanced parentheses, not a regex.
+          lines = q.splitlines()
+          replaced = 0
+          for n, line in enumerate(lines):
+              marker = "add(TouchControl.DPad("
+              if marker not in line:
+                  continue
+              indent = line[:len(line) - len(line.lstrip())]
+              expr = line[line.index(marker):]
+              depth = 0
+              finish = None
+              for k, ch in enumerate(expr):
+                  if ch == "(":
+                      depth += 1
+                  elif ch == ")":
+                      depth -= 1
+                      if depth == 0:
+                          finish = k + 1
+                          break
+              if finish is None or expr[finish:].strip():
+                  raise SystemExit("Malformed D-pad layout expression")
+              inner = expr[len("add(TouchControl.DPad("):finish-2]
+              comma = inner.rfind(",")
+              if comma < 0:
+                  raise SystemExit("Cannot split D-pad center and radius")
+              center = inner[:comma].strip()
+              radius = inner[comma+1:].strip()
+              lines[n] = indent + "addAll(separateDpad(" + center + ", " + radius + "))"
+              replaced += 1
+          if replaced == 0:
               raise SystemExit("No connected D-pad layout entry found")
-          q = pattern.sub(lambda m: m.group(1) + "addAll(separateDpad(" + m.group(2) + ", " + m.group(3) + "))", q)
-
+          q = "\n".join(lines) + ("\n" if q.endswith("\n") else "")
           if "private fun separateDpad(" not in q:
               helper = """private fun separateDpad(center: Offset, baseRadius: Float): List<TouchControl> {
               val offset = baseRadius * 0.58f
