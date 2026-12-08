@@ -210,7 +210,7 @@ jobs:
           emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
           e = emu.read_text()
           e = e.replace("core.hasActiveVm -> openMenu()", "core.hasActiveVm -> exit()")
-          e = re.sub(r'(?m)^[ \\t]*if \\(menuOpen && current != null\\) \\{\\n[ \\t]*InGameMenu\\([^\\n]+\\)\\n[ \\t]*\\}\\n?', '', e)
+          e = re.sub(r'(?m)^[ \\t]*if \\(menuOpen && current != null\\) \\{\n[ \\t]*InGameMenu\\([^\n]+\\)\n[ \\t]*\\}\n?', '', e)
           emu.write_text(e)
 
           # Seed new installs with the aggressive but compatibility-aware ARM64 preset.
@@ -1305,7 +1305,7 @@ jobs:
           draw_pos = p.find(draw_text)
           if draw_pos < 0:
               raise SystemExit("Could not locate drawFaceSymbol call in drawPad")
-          line_start = p.rfind("\\n", 0, draw_pos) + 1
+          line_start = p.rfind("\n", 0, draw_pos) + 1
           ind = p[line_start:draw_pos]
           replacement = """if (control.button == PadButton.R2) {
           val s = b.width * 0.22f
@@ -1330,7 +1330,7 @@ jobs:
       } else {
           drawFaceSymbol(control.button, b.center, b.width * 0.22f)
       }"""
-          replacement = "\\n".join(ind + line if line else line for line in replacement.splitlines())
+          replacement = "\n".join(ind + line if line else line for line in replacement.splitlines())
           p = p[:line_start] + replacement + p[draw_pos + len(draw_text):]
 
           pad.write_text(p)
