@@ -1460,6 +1460,128 @@ jobs:
               a = a.replace("<application", '<queries><package android:name="com.gow.mobilecollection" /></queries>\n    <application', 1)
           manifest.write_text(a)
           PY
+      - name: Keep both God of War slots visible and enforce captured analog stick
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # Always render exactly two slots. A missing/unscanned image is shown as NOT READY,
+          # never used as a reason to hide the game from the collection.
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          s = library.read_text()
+          start = s.find("// This collection intentionally exposes only God of War I and II.")
+          end = s.find("                      Row(\n", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Cannot locate fixed God of War collection slots")
+          block = """                      val detectedGames = state.games.orEmpty()
+                      fun isGodOfWar(game: com.kira3.ametrine.data.Game): Boolean {
+                          val title = (game.title + " " + game.fileName).lowercase()
+                          return title.contains("god of war") &&
+                              !title.contains("chains of olympus") &&
+                              !title.contains("ghost of sparta") &&
+                              !title.contains("collection") &&
+                              !title.contains("origins")
+                      }
+                      val godOfWar1 = detectedGames.firstOrNull { game ->
+                          isGodOfWar(game) && !game.title.contains("II", ignoreCase = true) &&
+                              !game.title.contains("2") && !game.fileName.contains("gow2", ignoreCase = true)
+                      }
+                      val godOfWar2 = detectedGames.firstOrNull { game ->
+                          isGodOfWar(game) && (game.title.contains("II", ignoreCase = true) ||
+                              game.title.contains("2") || game.fileName.contains("gow2", ignoreCase = true))
+                      }
+                      val collectionSlots = listOf(
+                          Triple("GOD OF WAR", "GOD OF WAR (2005) • PLAYSTATION 2", godOfWar1),
+                          Triple("GOD OF WAR II", "GOD OF WAR II (2007) • PLAYSTATION 2", godOfWar2),
+                      )
+                      collectionSlots.forEachIndexed { index, slot ->
+                          val game = slot.third
+                          Card(
+                              modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                              colors = CardDefaults.cardColors(containerColor = if (index == 0) Color(0xFF35231D) else Color(0xFF241713)),
+                              shape = RoundedCornerShape(12.dp),
+                          ) {
+                              Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp)) {
+                                  Text(slot.first, color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                  Text(slot.second, color = Color(0xFFFFE8CC), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                  Text(
+                                      if (game == null) "НЕ ГОТОВА • ОБРАЗ НЕ ЗАГРУЖЕН ИЛИ НЕ НАЙДЕН"
+                                      else "ГОТОВА • " + game.details(),
+                                      color = if (game == null) Color(0xFFE5A16B) else Color(0xFFCDB9A4),
+                                      style = MaterialTheme.typography.bodySmall,
+                                  )
+                                  Button(
+                                      onClick = { if (game != null) onGameClick(game) },
+                                      enabled = game != null,
+                                      modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                  ) {
+                                      Text(if (game == null) "ИГРА НЕ ГОТОВА" else "ЗАПУСТИТЬ")
+                                  }
+                              }
+                          }
+                      }
+                      OutlinedButton(onClick = onPickGameFolder, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                          Text(if (state.hasGameFolder) "ОБНОВИТЬ / ИЗМЕНИТЬ ПАПКУ ИГР" else "ВЫБРАТЬ ПАПКУ С ИГРАМИ")
+                      }
+
+          """
+          s = s[:start] + block + s[end:]
+          library.write_text(s)
+
+          # The finger is captured by PointerId on down and remains an OnStick until that
+          # same pointer lifts. Never re-hit-test a held finger as it crosses directions.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          p = p.replace(
+              "while (true) tracker.handle(awaitPointerEvent().changes)",
+              "while (true) tracker.handle(awaitPointerEvent(PointerEventPass.Initial).changes)",
+              1,
+          )
+          if "tracker.handle(awaitPointerEvent(PointerEventPass.Initial).changes)" not in p:
+              raise SystemExit("Analog tracker is not receiving the initial pointer event pass")
+          hs = p.find("    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {")
+          he = p.find("    private fun TouchControl.Button.contains", hs)
+          if hs < 0 or he < 0:
+              raise SystemExit("Cannot locate stick hit-test function")
+          p = p[:hs] + """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
+              // Claim the physical left/right stick target before any overlapping D-pad/button.
+              controls.filterIsInstance<TouchControl.Stick>().firstOrNull { stick ->
+                  (position - stick.center).getDistance() <= stick.radius * 1.75f
+              }?.let { return it }
+              return controls.firstOrNull { control ->
+                  when (control) {
+                      is TouchControl.Button -> control.contains(position)
+                      is TouchControl.DPad -> (position - control.center).getDistance() <= control.radius * 1.10f
+                      is TouchControl.Stick -> false
+                  }
+              }
+          }
+
+          """ + p[he:]
+          # Preserve analog magnitude and all 360 degrees; no D-pad direction quantization.
+          vs = p.find("    private fun stickValue(stick: TouchControl.Stick, position: Offset): Offset {")
+          ve = p.find("    private companion object", vs)
+          if vs < 0 or ve < 0:
+              raise SystemExit("Cannot locate analog vector function")
+          p = p[:vs] + """    private fun stickValue(stick: TouchControl.Stick, position: Offset): Offset {
+              val delta = position - stick.center
+              val distance = delta.getDistance()
+              if (distance <= stick.radius * 0.035f) return Offset.Zero
+              val magnitude = (distance / stick.radius).coerceIn(0f, 1f)
+              return (delta / distance) * magnitude
+          }
+
+          """ + p[ve:]
+          if "class OnStick(val stick: TouchControl.Stick, var value: Offset)" not in p:
+              raise SystemExit("PointerId-owned analog finger state is missing")
+          if "is Finger.OnStick -> finger.value = stickValue(finger.stick, change.position)" not in p:
+              raise SystemExit("Captured finger movement is not updating analog X/Y")
+          if "sink.onStick(stick, value.x, value.y)" not in p:
+              raise SystemExit("Analog X/Y is not reaching the emulator input sink")
+          pad.write_text(p)
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: ./gradlew --build-cache --parallel --configure-on-demand --max-workers=2 --stacktrace :app:assembleDebug
