@@ -1301,10 +1301,12 @@ jobs:
           # Render R2 directly in drawPad's button fallback. The upstream
           # symbol switch only handles face buttons, so do not inject an
           # unrelated PadButton branch into drawFaceSymbol.
-          draw_call = re.search(r"(?m)^([ ]*)drawFaceSymbol\\(control\\.button, b\\.center, b\\.width \\* 0\\.22f\\)$", p)
-          if not draw_call:
+          draw_text = "drawFaceSymbol(control.button, b.center, b.width * 0.22f)"
+          draw_pos = p.find(draw_text)
+          if draw_pos < 0:
               raise SystemExit("Could not locate drawFaceSymbol call in drawPad")
-          ind = draw_call.group(1)
+          line_start = p.rfind("\\n", 0, draw_pos) + 1
+          ind = p[line_start:draw_pos]
           replacement = """if (control.button == PadButton.R2) {
           val s = b.width * 0.22f
           val ivory = Color(0xFFE7D8B8)
@@ -1329,7 +1331,7 @@ jobs:
           drawFaceSymbol(control.button, b.center, b.width * 0.22f)
       }"""
           replacement = "\\n".join(ind + line if line else line for line in replacement.splitlines())
-          p = p[:draw_call.start()] + replacement + p[draw_call.end():]
+          p = p[:line_start] + replacement + p[draw_pos + len(draw_text):]
 
           pad.write_text(p)
           PY
