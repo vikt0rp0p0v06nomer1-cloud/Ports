@@ -1,6 +1,6 @@
 name: Build God of War PS2 Collection
 run-name: PS2 Collection ARM64 build
-on:
+"on":
   push:
     branches: [ main ]
     paths:
@@ -1298,40 +1298,15 @@ jobs:
           p = p[:value_start] + new_value + p[value_end:]
           if "const val STICK_DEAD_ZONE" not in p:
               p = p.replace("const val DIAGONAL = 0.383f", "const val DIAGONAL = 0.383f\n        const val STICK_DEAD_ZONE = 0.06f", 1)
-          # Render R2 directly in drawPad's button fallback. The upstream
-          # symbol switch only handles face buttons, so do not inject an
-          # unrelated PadButton branch into drawFaceSymbol.
-          draw_text = "drawFaceSymbol(control.button, b.center, b.width * 0.22f)"
-          draw_pos = p.find(draw_text)
-          if draw_pos < 0:
-              raise SystemExit("Could not locate drawFaceSymbol call in drawPad")
-          line_start = p.rfind("\n", 0, draw_pos) + 1
-          ind = p[line_start:draw_pos]
-          replacement = """if (control.button == PadButton.R2) {
-          val s = b.width * 0.22f
-          val ivory = Color(0xFFE7D8B8)
-          val dark = Color(0xFF292729)
-          val red = Color(0xFFB52D2D)
-          val trigger = Path().apply {
-              moveTo(b.center.x - s, b.center.y - s * .20f)
-              quadraticTo(b.center.x - s * .95f, b.center.y - s, b.center.x - s * .22f, b.center.y - s)
-              lineTo(b.center.x + s * .65f, b.center.y - s * .92f)
-              quadraticTo(b.center.x + s, b.center.y - s * .78f, b.center.x + s * .92f, b.center.y - s * .35f)
-              lineTo(b.center.x + s * .70f, b.center.y + s * .45f)
-              quadraticTo(b.center.x + s * .58f, b.center.y + s * .72f, b.center.x + s * .30f, b.center.y + s * .55f)
-              lineTo(b.center.x + s * .12f, b.center.y + s * .12f)
-              lineTo(b.center.x - s * .62f, b.center.y + s * .12f)
-              close()
-          }
-          drawPath(trigger, ivory)
-          drawPath(trigger, dark, style = Stroke(width = s * .10f))
-          drawLine(dark, b.center + Offset(-s * .58f, -s * .18f), b.center + Offset(s * .58f, -s * .18f), s * .10f)
-          drawLine(red, b.center + Offset(s * .12f, -s * .02f), b.center + Offset(s * .55f, s * .48f), s * .13f)
-      } else {
-          drawFaceSymbol(control.button, b.center, b.width * 0.22f)
-      }"""
-          replacement = "\n".join(ind + line if line else line for line in replacement.splitlines())
-          p = p[:line_start] + replacement + p[draw_pos + len(draw_text):]
+          # The active renderer uses drawPspActionSymbol (not the old drawFaceSymbol fallback).
+          # Route the R2 control through the existing trigger artwork and keep R1 out of this layout.
+          draw_condition = "control.button == PadButton.L1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square"
+          if draw_condition not in p:
+              raise SystemExit("Could not locate PSP action-symbol dispatch")
+          p = p.replace(draw_condition, draw_condition + " || control.button == PadButton.R2", 1)
+          if "PadButton.R1 -> {" not in p:
+              raise SystemExit("Could not locate existing shoulder artwork branch")
+          p = p.replace("PadButton.R1 -> {", "PadButton.R2 -> {", 1)
 
           pad.write_text(p)
           PY
