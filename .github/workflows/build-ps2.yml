@@ -1752,26 +1752,9 @@ jobs:
           if draw_loop in p and "if (stick == PadStick.Right) continue" not in p:
               p = p.replace(draw_loop, draw_loop + "\\n        if (stick == PadStick.Right) continue", 1)
 
-          # Independent cardinal controls receive clear directional arrows.
-          marker = "if (control.button == PadButton.L1 || control.button == PadButton.Triangle"
-          if marker in p and "PadButton.Up || control.button == PadButton.Down" not in p:
-              idx = p.index(marker)
-              arrow = """if (control.button == PadButton.Up || control.button == PadButton.Down ||
-                          control.button == PadButton.Left || control.button == PadButton.Right) {
-                          val d = b.width * 0.25f
-                          val path = Path().apply {
-                              when (control.button) {
-                                  PadButton.Up -> { moveTo(b.center.x, b.center.y - d); lineTo(b.center.x + d, b.center.y + d * 0.65f); lineTo(b.center.x - d, b.center.y + d * 0.65f) }
-                                  PadButton.Down -> { moveTo(b.center.x, b.center.y + d); lineTo(b.center.x + d, b.center.y - d * 0.65f); lineTo(b.center.x - d, b.center.y - d * 0.65f) }
-                                  PadButton.Left -> { moveTo(b.center.x - d, b.center.y); lineTo(b.center.x + d * 0.65f, b.center.y - d); lineTo(b.center.x + d * 0.65f, b.center.y + d) }
-                                  PadButton.Right -> { moveTo(b.center.x + d, b.center.y); lineTo(b.center.x - d * 0.65f, b.center.y - d); lineTo(b.center.x - d * 0.65f, b.center.y + d) }
-                                  else -> Unit
-                              }
-                              close()
-                          }
-                          drawPath(path, Color(0xFFF0E5D4))
-                      } else """
-              p = p[:idx] + arrow + p[idx:]
+          # Keep the upstream button renderer unchanged. Separate D-pad controls
+          # already have independent hit targets; avoid injecting renderer code
+          # into a version-dependent Kotlin branch.
           pad.write_text(p)
           print(f"Removed {removed} fixed right-stick controls; split {replaced} D-pad layout(s).")
           PY
