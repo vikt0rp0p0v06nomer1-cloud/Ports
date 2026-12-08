@@ -280,7 +280,7 @@ jobs:
           e = emu.read_text()
           e = e.replace(
               "floatingSticks = settings?.controls?.stickMode == 1,",
-              "floatingSticks = false,",
+              "floatingSticks = true,",
               1,
           )
           if "floatingSticks = false," not in e:
@@ -637,15 +637,13 @@ jobs:
               val u = min(h / 5.6f, maxUnit)
               fun at(x: Float, y: Float) = Offset(w * x, h * y)
               val r = 0.48f * u
-              val dpadR = 0.66f * u
-              val stickR = 0.57f * u
               val shoulder = 0.43f * u
               val startSize = Size(1.12f * u, 0.46f * u)
               return TouchPadLayout(
                   u,
                   buildList {
-                      add(TouchControl.Stick(PadStick.Left, at(0.12f, 0.76f), stickR))
-                      add(TouchControl.DPad(at(0.25f, 0.76f), dpadR))
+                      // PSP-style floating left analog: it appears under the thumb.
+                      // Do not add a fixed stick or D-pad hitbox here.
                       add(round(PadButton.L1, at(0.08f, 0.18f), shoulder))
                       add(round(PadButton.R1, at(0.92f, 0.18f), shoulder))
                       add(round(PadButton.Triangle, at(0.87f, 0.58f), r))
@@ -660,6 +658,14 @@ jobs:
           }"""
           q = q[:start] + custom + q[end:]
           layout.write_text(q)
+
+          # Match PSP Collection's floating thumbstick feel: shorter travel means
+          # the same thumb movement reaches full analog tilt sooner.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          p = p.replace("private const val FLOATING_RADIUS_UNITS = 1.3f",
+                        "private const val FLOATING_RADIUS_UNITS = 0.95f", 1)
+          pad.write_text(p)
 
           # PSP-port action artwork: L1 shield, R1 evade, Triangle/Square fists,
           # Circle grab hand and Cross jump. Drawn in the Compose overlay itself,
