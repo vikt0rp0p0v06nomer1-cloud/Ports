@@ -280,11 +280,11 @@ jobs:
           e = emu.read_text()
           e = e.replace(
               "floatingSticks = settings?.controls?.stickMode == 1,",
-              "floatingSticks = true,",
+              "floatingSticks = false,",
               1,
           )
-          if "floatingSticks = true," not in e:
-              raise SystemExit("Could not enable PSP-style floating analog sticks")
+          if "floatingSticks = false," not in e:
+              raise SystemExit("Could not restore fixed analog stick with live moving cap")
           emu.write_text(e)
 
           # PSP Collection-inspired dark metallic controls with bronze rims and red press feedback.
@@ -642,10 +642,13 @@ jobs:
               return TouchPadLayout(
                   u,
                   buildList {
-                      // PSP-style floating left analog: it appears under the thumb.
-                      // Do not add a fixed stick or D-pad hitbox here.
+                      // Shoulder buttons.
                       add(round(PadButton.L1, at(0.08f, 0.18f), shoulder))
-                      add(round(PadButton.R1, at(0.92f, 0.18f), shoulder))
+                      add(round(PadButton.R2, at(0.92f, 0.18f), shoulder))
+                      // Separate D-pad and real analog stick. The stick cap follows
+                      // the live normalized touch vector; it is not a static texture.
+                      add(TouchControl.DPad(at(0.12f, 0.50f), 0.85f * u))
+                      add(TouchControl.Stick(PadStick.Left, at(0.12f, 0.84f), 0.72f * u))
                       add(round(PadButton.Triangle, at(0.87f, 0.58f), r))
                       add(round(PadButton.Circle, at(0.94f, 0.68f), r))
                       add(round(PadButton.Cross, at(0.81f, 0.69f), r))
@@ -721,7 +724,7 @@ jobs:
                           drawRoundRect(fill, b.topLeft + Offset(1f, 1f), Size(b.width - 2f, b.height - 2f), corner)
                           drawRoundRect(Color(0xFFD0A36B), b.topLeft, b.size, corner, style = stroke)
                       }
-                      if (control.button == PadButton.L1 || control.button == PadButton.R1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {
+                      if (control.button == PadButton.L1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {
                           drawPspActionSymbol(control.button, b.center, b.width * 0.5f * (if (isPressed) 0.91f else 1f))
                       } else {
                           val label = labels[control.button]
