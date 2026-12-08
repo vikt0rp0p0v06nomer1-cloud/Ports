@@ -1259,30 +1259,30 @@ jobs:
           # that same analog stick until lift, so a single drag can turn freely.
           import re
           old_hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? =
-                  controls.firstOrNull {
-                      when (it) {
-                          is TouchControl.Button -> it.contains(position)
-                          is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
-                          is TouchControl.Stick -> (position - it.center).getDistance() <= it.radius * 1.4f
-                      }
-        }"""
-                    new_hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
-                  // Prefer analog if the stick and D-pad hit areas overlap.
-                  controls.firstOrNull {
-                      it is TouchControl.Stick && (position - it.center).getDistance() <= it.radius * 1.4f
-                  }?.let { return it }
-                  return controls.firstOrNull {
-                      when (it) {
-                          is TouchControl.Button -> it.contains(position)
-                          is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
-                          is TouchControl.Stick -> false
-            }
-        }
-    }"""
-                    if old_hit in p:
-                        p = p.replace(old_hit, new_hit, 1)
-                    elif "Prefer analog if the stick and D-pad hit areas overlap." not in p:
-                        raise SystemExit("Could not locate exact analog hit-test function")
+              controls.firstOrNull {
+                  when (it) {
+                      is TouchControl.Button -> it.contains(position)
+                      is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
+                      is TouchControl.Stick -> (position - it.center).getDistance() <= it.radius * 1.4f
+                  }
+              }"""
+          new_hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
+              // Prefer analog if the stick and D-pad hit areas overlap.
+              controls.firstOrNull {
+                  it is TouchControl.Stick && (position - it.center).getDistance() <= it.radius * 1.4f
+              }?.let { return it }
+              return controls.firstOrNull {
+                  when (it) {
+                      is TouchControl.Button -> it.contains(position)
+                      is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
+                      is TouchControl.Stick -> false
+                  }
+              }
+          }"""
+          if old_hit in p:
+              p = p.replace(old_hit, new_hit, 1)
+          elif "Prefer analog if the stick and D-pad hit areas overlap." not in p:
+              raise SystemExit("Could not locate exact analog hit-test function")
 
           # Smooth 360-degree radial response with a small center dead-zone.
           # Direction is recalculated from the same held pointer on every move.
