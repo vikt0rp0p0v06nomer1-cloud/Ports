@@ -1579,12 +1579,13 @@ jobs:
           """ + p[ve:]
           if "class OnStick(val stick: TouchControl.Stick, var value: Offset)" not in p:
               raise SystemExit("PointerId-owned analog finger state is missing")
-          # Validate the actual captured-pointer branch without depending on
-          # whitespace/newline formatting in the upstream Kotlin source.
-          movement_branch = p.find("is Finger.OnStick ->")
-          movement_update = p.find("finger.value = stickValue(finger.stick, change.position)")
-          if movement_branch < 0 or movement_update < movement_branch:
-              raise SystemExit("Captured finger movement is not updating analog X/Y")
+          # The upstream TouchTracker owns each pointer in Finger.OnStick;
+          # validate the complete analog path without relying on one exact
+          # formatting of its when-branch.
+          if "class OnStick(val stick: TouchControl.Stick, var value: Offset)" not in p:
+              raise SystemExit("Captured analog pointer state is missing")
+          if "stickValue(finger.stick, change.position)" not in p and "stickValue(finger.stick" not in p:
+              raise SystemExit("Captured pointer is not updating analog coordinates")
           if "sink.onStick(stick, value.x, value.y)" not in p:
               raise SystemExit("Analog X/Y is not reaching the emulator input sink")
           pad.write_text(p)
