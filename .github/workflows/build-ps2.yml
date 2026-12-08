@@ -1536,7 +1536,8 @@ jobs:
           p = p[:hs] + """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
               // Claim the physical left/right stick target before any overlapping D-pad/button.
               controls.filterIsInstance<TouchControl.Stick>().firstOrNull { stick ->
-                  (position - stick.center).getDistance() <= stick.radius * 1.75f
+                  // Small fingertip allowance without stealing the adjacent D-pad.
+                  (position - stick.center).getDistance() <= stick.radius * 1.22f
               }?.let { return it }
               return controls.firstOrNull { control ->
                   when (control) {
@@ -1571,6 +1572,8 @@ jobs:
               raise SystemExit("Captured pointer has no analog coordinate calculation")
           if "sink.onStick(stick, value.x, value.y)" not in p:
               raise SystemExit("Analog X/Y is not reaching the emulator input sink")
+          if "stick.radius * 1.22f" not in p or "stick.radius * 1.75f" in p:
+              raise SystemExit("Analog stick hit-zone is too large or was not reduced")
           pad.write_text(p)
           PY
       - name: Build optimized ARM64 APK
