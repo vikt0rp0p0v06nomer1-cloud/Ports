@@ -1634,40 +1634,37 @@ jobs:
                   1,
               )
 
-          import re
-          pattern = re.compile(
-              r"(?m)^(\\s*)val hit = hitTest\\(controls, change\\.position\\)\\n"
-              r"\\1fingers\\[id\\] = when \\(hit\\) \\{.*?^\\1\\}\\n",
-              re.DOTALL,
-          )
-          match = pattern.search(p)
-          if not match:
-              raise SystemExit("Could not locate touch-down dispatch in upstream TouchPad.kt")
-          indent = match.group(1)
-          new_dispatch = """{0}val hit = hitTest(controls, change.position)
-          {0}val leftAnalogZone = floating &&
-          {0}    change.position.x < areaWidth * 0.42f &&
-          {0}    change.position.y > gameBottom &&
-          {0}    hit !is TouchControl.Button
-          {0}if (leftAnalogZone) {{
-          {0}    val held = fingers.values.any {{ it is Finger.OnFloatingStick && it.stick == PadStick.Left }}
-          {0}    if (held) continue
-          {0}    fingers[id] = Finger.OnFloatingStick(PadStick.Left, change.position, Offset.Zero)
-          {0}}} else {{
-          {0}    fingers[id] = when (hit) {{
-          {0}        is TouchControl.Button -> Finger.OnButton(hit.button)
-          {0}        is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))
-          {0}        is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))
-          {0}        null -> {{
-          {0}            val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
-          {0}            val taken = fingers.values.any {{ it is Finger.OnFloatingStick && it.stick == stick }}
-          {0}            if (!floating || taken || change.position.y < gameBottom) continue
-          {0}            Finger.OnFloatingStick(stick, change.position, Offset.Zero)
-          {0}        }}
-          {0}    }}
-          {0}}}
-          """.format(indent)
-          p = p[:match.start()] + new_dispatch + p[match.end():]
+          lines = p.splitlines()
+          hit_i = next((i for i, line in enumerate(lines) if "val hit = hitTest(controls, change.position)" in line), -1)
+          if hit_i < 0:
+              raise SystemExit("Touch-down hit test not found in upstream TouchPad.kt")
+          consume_i = next((i for i in range(hit_i + 1, min(hit_i + 30, len(lines))) if lines[i].strip() == "change.consume()"), -1)
+          if consume_i < 0:
+              raise SystemExit("Touch-down dispatch end not found in upstream TouchPad.kt")
+          indent = lines[hit_i][:len(lines[hit_i]) - len(lines[hit_i].lstrip())]
+          new_lines = [
+              indent + "val hit = hitTest(controls, change.position)",
+              indent + "val leftAnalogZone = floating && change.position.x < areaWidth * 0.42f &&",
+              indent + "    change.position.y > gameBottom && hit !is TouchControl.Button",
+              indent + "if (leftAnalogZone) {",
+              indent + "    val held = fingers.values.any { it is Finger.OnFloatingStick && it.stick == PadStick.Left }",
+              indent + "    if (held) continue",
+              indent + "    fingers[id] = Finger.OnFloatingStick(PadStick.Left, change.position, Offset.Zero)",
+              indent + "} else {",
+              indent + "    fingers[id] = when (hit) {",
+              indent + "        is TouchControl.Button -> Finger.OnButton(hit.button)",
+              indent + "        is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))",
+              indent + "        is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))",
+              indent + "        null -> {",
+              indent + "            val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right",
+              indent + "            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }",
+              indent + "            if (!floating || taken || change.position.y < gameBottom) continue",
+              indent + "            Finger.OnFloatingStick(stick, change.position, Offset.Zero)",
+              indent + "        }",
+              indent + "    }",
+              indent + "}",
+          ]
+          p = "\\n".join(lines[:hit_i] + new_lines + lines[consume_i:]) + "\\n"
           # Every active pointer remains assigned to its original stick until
           # release; movement is normalized continuously, not re-hit-tested.
           if "is Finger.OnFloatingStick -> {" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
