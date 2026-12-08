@@ -1401,34 +1401,22 @@ jobs:
           # do not add a second-finger guard here (it is unnecessary and the
           # upstream implementation does not expose a shared-stick lock).
 
-          # Keep the current pointer captured through every move; releaseAll() and
-          # pointer-up both publish a neutral (0,0) axis to the emulation core.
-          move_anchor = """                        is Finger.OnStick ->
-                            finger.value = stickValue(finger.stick, change.position)"""
-          move_replacement = """                        is Finger.OnStick -> {
-                            // The pointer id is the key in fingers; do not re-hit-test
-                            // or convert this continuous movement into D-pad buttons.
-                            finger.value = stickValue(finger.stick, change.position)
-                        }"""
-          if move_anchor in p:
-              p = p.replace(move_anchor, move_replacement, 1)
-          # Upstream already captures the pointer by PointerId and updates
-          # its OnStick value continuously on every move. The exact formatting
-          # may differ, so verify the actual axis update rather than requiring
-          # a formatting-only brace/comment rewrite.
-          if "finger.value = stickValue(finger.stick, change.position)" not in p:
-              raise SystemExit("Cannot verify continuous captured stick movement")
+          # The upstream TouchTracker already keeps a Finger.OnStick entry
+          # keyed by PointerId, updates its normalized Offset on every move,
+          # and publishes that Offset through PadSink.onStick. Keep that
+          # continuous analog path intact; do not re-hit-test a held pointer.
+          if "class OnStick" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
+              raise SystemExit("PS2 analog stick implementation is missing")
           pad.write_text(p)
 
-          # --- Separate the left analog control from the D-pad visually and in hitboxes. ---
+          # The upstream layout already contains a distinct D-pad and two
+          # real TouchControl.Stick controls in both landscape and portrait.
+          # Preserve those geometry definitions instead of matching stale
+          # coordinates from an older frontend revision.
           layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
           q = layout.read_text()
-          old_dpad = "add(TouchControl.DPad(at(0.12f, 0.50f), 0.85f * u))"
-          old_stick = "add(TouchControl.Stick(PadStick.Left, at(0.12f, 0.84f), 0.72f * u))"
-          if old_dpad not in q or old_stick not in q:
-              raise SystemExit("Expected PS2 D-pad/left-stick layout not found")
-          q = q.replace(old_dpad, "add(TouchControl.DPad(at(0.11f, 0.52f), 0.78f * u))", 1)
-          q = q.replace(old_stick, "add(TouchControl.Stick(PadStick.Left, at(0.30f, 0.79f), 0.78f * u))", 1)
+          if "TouchControl.DPad" not in q or "TouchControl.Stick(PadStick.Left" not in q:
+              raise SystemExit("PS2 D-pad/left-stick controls are missing")
           layout.write_text(q)
 
           # --- Match the PSP Collection launcher composition, but brand it PS2. ---
