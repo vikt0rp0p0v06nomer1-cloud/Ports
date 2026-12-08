@@ -1689,9 +1689,12 @@ jobs:
                   "import androidx.compose.foundation.verticalScroll\nimport androidx.compose.foundation.horizontalScroll",
                   1
               )
-          anchor = "                      collectionSlots.forEachIndexed { index, slot ->"
-          if anchor not in q:
-              raise SystemExit("Could not find the two God of War collection slots")
+          import re
+          match = re.search(r"(?m)^(\\s*)collectionSlots\\.forEachIndexed \\{ index, slot ->$", q)
+          if not match:
+              raise SystemExit("Could not find collectionSlots.forEachIndexed in LibraryScreen.kt")
+          indent = match.group(1)
+          anchor = match.group(0)
           carousel = """                      Row(
                           Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
                           horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1765,7 +1768,8 @@ jobs:
                           }
                       }
           """
-          q = q.replace(anchor, carousel + "                      if (false) collectionSlots.forEachIndexed { index, slot ->", 1)
+          carousel = "\\n".join(indent + line if line else "" for line in carousel.splitlines())
+          q = q.replace(anchor, carousel + "\\n" + indent + "if (false) collectionSlots.forEachIndexed { index, slot ->", 1)
           # PSP Collection launcher navigation: Home, Settings, Community and HQ hero.
           header = '                      Text(\n                          "GOD OF WAR",'
           nav = """                      Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
