@@ -1650,7 +1650,7 @@ jobs:
 
           # Remove any remaining fixed right-stick control from every orientation.
           q, removed = re.subn(
-              r"(?m)^\\s*add\\(TouchControl\\.Stick\\(PadStick\\.Right,[^\\n]*\\)\\)\\s*\\n",
+              r"(?m)^\s*add\(TouchControl\.Stick\(PadStick\.Right,[^\n]*\)\)\s*\n",
               "",
               q,
           )
@@ -1659,7 +1659,7 @@ jobs:
               raise SystemExit("A visible fixed right stick remains in TouchPadLayout")
 
           # Replace the connected D-pad with four independent round hit targets.
-          dpad_pattern = r"(?m)^(\\s*)add\\(TouchControl\\.DPad\\(Offset\\(m \\+ 1\\.5f \\* u, clusterY\\), 1\\.45f \\* u\\)\\)\\s*$"
+          dpad_pattern = r"(?m)^(\s*)add\(TouchControl\.DPad\(Offset\(m \+ 1\.5f \* u, clusterY\), 1\.45f \* u\)\)\s*$"
           matches = list(re.finditer(dpad_pattern, q))
           if len(matches) != 2:
               raise SystemExit(f"Expected two D-pad layout entries, found {len(matches)}")
