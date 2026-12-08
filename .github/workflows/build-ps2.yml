@@ -1648,33 +1648,52 @@ jobs:
           layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
           q = layout.read_text()
 
-          # Remove any remaining fixed right-stick control from every orientation.
-          q, removed = re.subn(
-              r"(?m)^\s*add\(TouchControl\.Stick\(PadStick\.Right,[^\n]*\)\)\s*\n",
-              "",
-              q,
-          )
-          # The PSP camera zone remains invisible and continues to send camera input.
-          if "PadStick.Right" in q and "add(TouchControl.Stick(PadStick.Right" in q:
-              raise SystemExit("A visible fixed right stick remains in TouchPadLayout")
+          # Remove complete fixed-right-stick add(...) expressions, including
+          # multiline forms. The invisible right camera gesture zone is separate.
+          token = "add(TouchControl.Stick(PadStick.Right,"
+          removed = 0
+          while token in q:
+              pos = q.index(token)
+              begin = q.rfind("add(", 0, pos + len(token))
+              if begin < 0:
+                  raise SystemExit("Found right-stick token without add(...)")
+              opening = q.index("(", begin)
+              depth = 0
+              finish = None
+              for i in range(opening, len(q)):
+                  if q[i] == "(":
+                      depth += 1
+                  elif q[i] == ")":
+                      depth -= 1
+                      if depth == 0:
+                          finish = i + 1
+                          break
+              if finish is None:
+                  raise SystemExit("Unclosed fixed right-stick expression")
+              line_start = q.rfind("\\n", 0, begin) + 1
+              line_end = q.find("\\n", finish)
+              if line_end < 0:
+                  line_end = len(q)
+              if q[line_start:begin].strip() == "" and q[finish:line_end].strip() == "":
+                  q = q[:line_start] + q[line_end + (line_end < len(q)):]
+              else:
+                  q = q[:begin] + q[finish:]
+              removed += 1
+          if token in q:
+              raise SystemExit("A fixed right-stick control remains")
+          
+          # Replace each connected D-pad with four independently captured buttons.
+          # Accept the actual PSP layout's at(x,y) expression and other center forms.
+          pattern = re.compile(r"(?m)^(\\s*)add\\(TouchControl\\.DPad\\((.*),\\s*([0-9.]+f\\s*\\*\\s*u)\\)\\)\\s*$")
+          matches = list(pattern.finditer(q))
+          if not matches:
+              raise SystemExit("No connected D-pad layout entry found")
+          q = pattern.sub(lambda m: m.group(1) + "addAll(separateDpad(" + m.group(2) + ", " + m.group(3) + "))", q)
 
-          # Replace the connected D-pad with four independent round hit targets.
-          dpad_pattern = r"(?m)^(\s*)add\(TouchControl\.DPad\(Offset\(m \+ 1\.5f \* u, clusterY\), 1\.45f \* u\)\)\s*$"
-          matches = list(re.finditer(dpad_pattern, q))
-          if len(matches) != 2:
-              raise SystemExit(f"Expected two D-pad layout entries, found {len(matches)}")
-          q = re.sub(
-              dpad_pattern,
-              lambda m: m.group(1) + "addAll(separateDpad(Offset(m + 1.5f * u, clusterY), u))",
-              q,
-          )
           if "private fun separateDpad(" not in q:
-              anchor = "private fun faceButtons(center: Offset, u: Float): List<TouchControl> {"
-              if anchor not in q:
-                  raise SystemExit("Cannot locate face-button helper")
-              helper = """private fun separateDpad(center: Offset, u: Float): List<TouchControl> {
-              val offset = 0.70f * u
-              val radius = 0.43f * u
+              helper = """private fun separateDpad(center: Offset, baseRadius: Float): List<TouchControl> {
+              val offset = baseRadius * 0.58f
+              val radius = baseRadius * 0.34f
               return listOf(
                   round(PadButton.Up, center + Offset(0f, -offset), radius),
                   round(PadButton.Right, center + Offset(offset, 0f), radius),
@@ -1684,23 +1703,25 @@ jobs:
           }
 
           """
+              anchor = "private fun faceButtons("
+              if anchor not in q:
+                  raise SystemExit("Cannot locate helper insertion point")
               q = q.replace(anchor, helper + anchor, 1)
           layout.write_text(q)
 
           pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
 
-          # FloatingOrigins only draws a stick when one exists. Never render the
-          # right-side camera gesture as an analog-stick graphic.
+          # Ensure no floating right-stick artwork can be rendered.
           draw_loop = "for ((stick, origin) in tracker.floatingOrigins) {"
           if draw_loop in p and "if (stick == PadStick.Right) continue" not in p:
               p = p.replace(draw_loop, draw_loop + "\\n        if (stick == PadStick.Right) continue", 1)
 
-          # Draw directional arrows on the four separate D-pad buttons.
-          symbol_call = """                      if (control.button == PadButton.L1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {"""
-          if symbol_call not in p:
-              raise SystemExit("Cannot locate PSP control-symbol dispatch")
-          replacement = """                      if (control.button == PadButton.Up || control.button == PadButton.Down ||
+          # Independent cardinal controls receive clear directional arrows.
+          marker = "if (control.button == PadButton.L1 || control.button == PadButton.Triangle"
+          if marker in p and "PadButton.Up || control.button == PadButton.Down" not in p:
+              idx = p.index(marker)
+              arrow = """if (control.button == PadButton.Up || control.button == PadButton.Down ||
                           control.button == PadButton.Left || control.button == PadButton.Right) {
                           val d = b.width * 0.25f
                           val path = Path().apply {
@@ -1714,10 +1735,10 @@ jobs:
                               close()
                           }
                           drawPath(path, Color(0xFFF0E5D4))
-                      } else if (control.button == PadButton.L1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {"""
-          p = p.replace(symbol_call, replacement, 1)
+                      } else """
+              p = p[:idx] + arrow + p[idx:]
           pad.write_text(p)
-          print(f"Removed {removed} fixed right-stick layout entries; installed four independent D-pad buttons.")
+          print(f"Removed {removed} fixed right-stick controls; split {len(matches)} D-pad layout(s).")
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
