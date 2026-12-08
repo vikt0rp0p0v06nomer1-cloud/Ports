@@ -1614,7 +1614,7 @@ jobs:
               "for ((stick, origin) in tracker.floatingOrigins.filterKeys { it == PadStick.Left })",
               1
           )
-          if "if (stick == PadStick.Right) continue" not in p:
+          if "filterKeys { it == PadStick.Left }" not in p:
               raise SystemExit("Could not hide right camera gesture artwork")
           if "Finger.OnFloatingStick" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
               raise SystemExit("Captured PSP-style analog X/Y path is missing")
