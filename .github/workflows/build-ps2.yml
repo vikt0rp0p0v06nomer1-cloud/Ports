@@ -1608,9 +1608,10 @@ jobs:
               "fun floatingRadius(): Float = (layout?.unit ?: 0f) * 0.77f"
           )
           p = p.replace("val knobRadius = radius * 0.48f", "val knobRadius = radius * 0.35f", 1)
+          # Render only the left floating stick; avoid multiline Kotlin source splicing.
           p = p.replace(
-              "for ((stick, origin) in tracker.floatingOrigins) {\n        val radius = tracker.floatingRadius()",
-              "for ((stick, origin) in tracker.floatingOrigins) {\n        if (stick == PadStick.Right) continue\n        val radius = tracker.floatingRadius()",
+              "for ((stick, origin) in tracker.floatingOrigins)",
+              "for ((stick, origin) in tracker.floatingOrigins.filterKeys { it == PadStick.Left })",
               1
           )
           if "if (stick == PadStick.Right) continue" not in p:
