@@ -1634,48 +1634,40 @@ jobs:
                   1,
               )
 
-          old = """                    val hit = hitTest(controls, change.position)
-                    fingers[id] = when (hit) {
-                        is TouchControl.Button -> Finger.OnButton(hit.button)
-                        is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))
-                        is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))
-                        null -> {
-                            val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
-                            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
-                            if (!floating || taken || change.position.y < gameBottom) continue
-                            Finger.OnFloatingStick(stick, change.position, Offset.Zero)
-                        }
-                    }
-          """
-          new = """                    val hit = hitTest(controls, change.position)
-                    val leftAnalogZone = floating &&
-                        change.position.x < areaWidth * 0.42f &&
-                        change.position.y > maxOf(gameBottom, areaHeight * 0.42f) &&
-                        hit !is TouchControl.Button
-                    if (leftAnalogZone) {
-                        val alreadyHeld = fingers.values.any {
-                            it is Finger.OnFloatingStick && it.stick == PadStick.Left
-                        }
-                        if (alreadyHeld) continue
-                        fingers[id] = Finger.OnFloatingStick(PadStick.Left, change.position, Offset.Zero)
-                    } else {
-                        fingers[id] = when (hit) {
-                            is TouchControl.Button -> Finger.OnButton(hit.button)
-                            is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))
-                            is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))
-                            null -> {
-                                val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
-                                val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
-                                if (!floating || taken || change.position.y < gameBottom) continue
-                                Finger.OnFloatingStick(stick, change.position, Offset.Zero)
-                            }
-                        }
-                    }
-          """
-          if old not in p:
-              raise SystemExit("Could not find the exact PSP-compatible touch-down dispatch block")
-          p = p.replace(old, new, 1)
-
+          import re
+          pattern = re.compile(
+              r"(?m)^(\\s*)val hit = hitTest\\(controls, change\\.position\\)\\n"
+              r"\\1fingers\\[id\\] = when \\(hit\\) \\{.*?^\\1\\}\\n",
+              re.DOTALL,
+          )
+          match = pattern.search(p)
+          if not match:
+              raise SystemExit("Could not locate touch-down dispatch in upstream TouchPad.kt")
+          indent = match.group(1)
+          new_dispatch = """{0}val hit = hitTest(controls, change.position)
+          {0}val leftAnalogZone = floating &&
+          {0}    change.position.x < areaWidth * 0.42f &&
+          {0}    change.position.y > gameBottom &&
+          {0}    hit !is TouchControl.Button
+          {0}if (leftAnalogZone) {{
+          {0}    val held = fingers.values.any {{ it is Finger.OnFloatingStick && it.stick == PadStick.Left }}
+          {0}    if (held) continue
+          {0}    fingers[id] = Finger.OnFloatingStick(PadStick.Left, change.position, Offset.Zero)
+          {0}}} else {{
+          {0}    fingers[id] = when (hit) {{
+          {0}        is TouchControl.Button -> Finger.OnButton(hit.button)
+          {0}        is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))
+          {0}        is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))
+          {0}        null -> {{
+          {0}            val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
+          {0}            val taken = fingers.values.any {{ it is Finger.OnFloatingStick && it.stick == stick }}
+          {0}            if (!floating || taken || change.position.y < gameBottom) continue
+          {0}            Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+          {0}        }}
+          {0}    }}
+          {0}}}
+          """.format(indent)
+          p = p[:match.start()] + new_dispatch + p[match.end():]
           # Every active pointer remains assigned to its original stick until
           # release; movement is normalized continuously, not re-hit-tested.
           if "is Finger.OnFloatingStick -> {" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
