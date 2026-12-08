@@ -1638,48 +1638,40 @@ jobs:
                   print("Navigation title anchor changed upstream; preserving valid launcher screen")
           f.write_text(q)
           PY
-      - name: Apply left-only dynamic stick and independent D-pad
+      - name: Hide right stick and split D-pad into four buttons
         working-directory: ps2-source
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
-          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
-          p = pad.read_text()
-          old = """                            val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
-                            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
-                            if (!floating || taken || change.position.y < gameBottom) continue
-                            Finger.OnFloatingStick(stick, change.position, Offset.Zero)"""
-          new = """                            // Dynamic stick is exclusive to the LEFT half of the screen.
-                            if (!floating || change.position.x >= areaWidth / 2f ||
-                                change.position.y < gameBottom) continue
-                            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == PadStick.Left }
-                            if (taken) continue
-                            Finger.OnFloatingStick(PadStick.Left, change.position, Offset.Zero)"""
-          if old not in p:
-              raise SystemExit("Cannot find floating-stick down branch; refusing unsafe edit")
-          p = p.replace(old, new, 1)
-          # Defensive rendering guard: no right-side floating stick artwork.
-          if "if (stick == PadStick.Right) continue" not in p:
-              p = p.replace(
-                  "for ((stick, origin) in tracker.floatingOrigins) {",
-                  "for ((stick, origin) in tracker.floatingOrigins) {\n        if (stick == PadStick.Right) continue",
-                  1
-              )
-          if "if (stick == PadStick.Right) continue" not in p:
-              raise SystemExit("Right-stick drawing guard was not installed")
-          pad.write_text(p)
+          import re
 
           layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
           q = layout.read_text()
-          q = q.replace(
-              "add(TouchControl.DPad(Offset(m + 1.5f * u, clusterY), 1.45f * u))",
-              "addAll(separateDpad(Offset(m + 1.5f * u, clusterY), u))"
+
+          # Remove any remaining fixed right-stick control from every orientation.
+          q, removed = re.subn(
+              r"(?m)^\\s*add\\(TouchControl\\.Stick\\(PadStick\\.Right,[^\\n]*\\)\\)\\s*\\n",
+              "",
+              q,
           )
-          if q.count("addAll(separateDpad(Offset(m + 1.5f * u, clusterY), u))") != 2:
-              raise SystemExit("Could not replace both D-pad layouts with four independent buttons")
-          anchor = "private fun faceButtons(center: Offset, u: Float): List<TouchControl> {"
+          # The PSP camera zone remains invisible and continues to send camera input.
+          if "PadStick.Right" in q and "add(TouchControl.Stick(PadStick.Right" in q:
+              raise SystemExit("A visible fixed right stick remains in TouchPadLayout")
+
+          # Replace the connected D-pad with four independent round hit targets.
+          dpad_pattern = r"(?m)^(\\s*)add\\(TouchControl\\.DPad\\(Offset\\(m \\+ 1\\.5f \\* u, clusterY\\), 1\\.45f \\* u\\)\\)\\s*$"
+          matches = list(re.finditer(dpad_pattern, q))
+          if len(matches) != 2:
+              raise SystemExit(f"Expected two D-pad layout entries, found {len(matches)}")
+          q = re.sub(
+              dpad_pattern,
+              lambda m: m.group(1) + "addAll(separateDpad(Offset(m + 1.5f * u, clusterY), u))",
+              q,
+          )
           if "private fun separateDpad(" not in q:
+              anchor = "private fun faceButtons(center: Offset, u: Float): List<TouchControl> {"
+              if anchor not in q:
+                  raise SystemExit("Cannot locate face-button helper")
               helper = """private fun separateDpad(center: Offset, u: Float): List<TouchControl> {
               val offset = 0.70f * u
               val radius = 0.43f * u
@@ -1692,78 +1684,40 @@ jobs:
           }
 
           """
-              if anchor not in q:
-                  raise SystemExit("Cannot locate D-pad layout helper insertion point")
               q = q.replace(anchor, helper + anchor, 1)
           layout.write_text(q)
 
-          # Render the four independent directions as arrows instead of face symbols.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
-          old = """            } else {
-                drawFaceSymbol(control.button, b.center, b.width * 0.22f)
-            }"""
-          new = """            } else if (control.button in setOf(PadButton.Up, PadButton.Down, PadButton.Left, PadButton.Right)) {
-                drawDpadArrow(control.button, b.center, b.width * 0.27f)
-            } else {
-                drawFaceSymbol(control.button, b.center, b.width * 0.22f)
-            }"""
-          if old not in p:
-              raise SystemExit("Cannot locate button glyph renderer")
-          p = p.replace(old, new, 1)
-          anchor = "private fun DrawScope.drawFaceSymbol(button: PadButton, center: Offset, size: Float) {"
-          if "private fun DrawScope.drawDpadArrow(" not in p:
-              helper = """private fun DrawScope.drawDpadArrow(button: PadButton, center: Offset, size: Float) {
-              val path = Path().apply {
-                  when (button) {
-                      PadButton.Up -> {
-                          moveTo(center.x, center.y - size)
-                          lineTo(center.x + size * 0.8f, center.y + size * 0.75f)
-                          lineTo(center.x + size * 0.32f, center.y + size * 0.75f)
-                          lineTo(center.x + size * 0.32f, center.y + size)
-                          lineTo(center.x - size * 0.32f, center.y + size)
-                          lineTo(center.x - size * 0.32f, center.y + size * 0.75f)
-                          lineTo(center.x - size * 0.8f, center.y + size * 0.75f)
-                      }
-                      PadButton.Down -> {
-                          moveTo(center.x, center.y + size)
-                          lineTo(center.x + size * 0.8f, center.y - size * 0.75f)
-                          lineTo(center.x + size * 0.32f, center.y - size * 0.75f)
-                          lineTo(center.x + size * 0.32f, center.y - size)
-                          lineTo(center.x - size * 0.32f, center.y - size)
-                          lineTo(center.x - size * 0.32f, center.y - size * 0.75f)
-                          lineTo(center.x - size * 0.8f, center.y - size * 0.75f)
-                      }
-                      PadButton.Left -> {
-                          moveTo(center.x - size, center.y)
-                          lineTo(center.x + size * 0.75f, center.y - size * 0.8f)
-                          lineTo(center.x + size * 0.75f, center.y - size * 0.32f)
-                          lineTo(center.x + size, center.y - size * 0.32f)
-                          lineTo(center.x + size, center.y + size * 0.32f)
-                          lineTo(center.x + size * 0.75f, center.y + size * 0.32f)
-                          lineTo(center.x + size * 0.75f, center.y + size * 0.8f)
-                      }
-                      PadButton.Right -> {
-                          moveTo(center.x + size, center.y)
-                          lineTo(center.x - size * 0.75f, center.y - size * 0.8f)
-                          lineTo(center.x - size * 0.75f, center.y - size * 0.32f)
-                          lineTo(center.x - size, center.y - size * 0.32f)
-                          lineTo(center.x - size, center.y + size * 0.32f)
-                          lineTo(center.x - size * 0.75f, center.y + size * 0.32f)
-                          lineTo(center.x - size * 0.75f, center.y + size * 0.8f)
-                      }
-                      else -> return
-                  }
-                  close()
-              }
-              drawPath(path, Color(0xFFF0E5D4))
-          }
 
-          """
-              if anchor not in p:
-                  raise SystemExit("Cannot locate face-symbol helper")
-              p = p.replace(anchor, helper + anchor, 1)
+          # FloatingOrigins only draws a stick when one exists. Never render the
+          # right-side camera gesture as an analog-stick graphic.
+          draw_loop = "for ((stick, origin) in tracker.floatingOrigins) {"
+          if draw_loop in p and "if (stick == PadStick.Right) continue" not in p:
+              p = p.replace(draw_loop, draw_loop + "\\n        if (stick == PadStick.Right) continue", 1)
+
+          # Draw directional arrows on the four separate D-pad buttons.
+          symbol_call = """                      if (control.button == PadButton.L1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {"""
+          if symbol_call not in p:
+              raise SystemExit("Cannot locate PSP control-symbol dispatch")
+          replacement = """                      if (control.button == PadButton.Up || control.button == PadButton.Down ||
+                          control.button == PadButton.Left || control.button == PadButton.Right) {
+                          val d = b.width * 0.25f
+                          val path = Path().apply {
+                              when (control.button) {
+                                  PadButton.Up -> { moveTo(b.center.x, b.center.y - d); lineTo(b.center.x + d, b.center.y + d * 0.65f); lineTo(b.center.x - d, b.center.y + d * 0.65f) }
+                                  PadButton.Down -> { moveTo(b.center.x, b.center.y + d); lineTo(b.center.x + d, b.center.y - d * 0.65f); lineTo(b.center.x - d, b.center.y - d * 0.65f) }
+                                  PadButton.Left -> { moveTo(b.center.x - d, b.center.y); lineTo(b.center.x + d * 0.65f, b.center.y - d); lineTo(b.center.x + d * 0.65f, b.center.y + d) }
+                                  PadButton.Right -> { moveTo(b.center.x + d, b.center.y); lineTo(b.center.x - d * 0.65f, b.center.y - d); lineTo(b.center.x - d * 0.65f, b.center.y + d) }
+                                  else -> Unit
+                              }
+                              close()
+                          }
+                          drawPath(path, Color(0xFFF0E5D4))
+                      } else if (control.button == PadButton.L1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {"""
+          p = p.replace(symbol_call, replacement, 1)
           pad.write_text(p)
-          print("Left-only dynamic stick, hidden right stick, and four separate D-pad buttons applied.")
+          print(f"Removed {removed} fixed right-stick layout entries; installed four independent D-pad buttons.")
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
