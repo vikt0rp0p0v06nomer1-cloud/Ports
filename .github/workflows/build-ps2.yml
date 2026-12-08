@@ -1381,7 +1381,7 @@ jobs:
                             "const val DIAGONAL = 0.383f\n        const val STICK_DEAD_ZONE = 0.035f", 1)
 
           # A stick is single-owner: a second finger cannot steal its axis.
-          down_pattern = re.compile(r"(?m)^(\\s*)val hit = hitTest\\(controls, change\\.position\\)\\n\\1fingers\\[id\\] = when \\(hit\\) \\{")
+          down_pattern = re.compile(r"(?m)^(\s*)val hit = hitTest\(controls, change\.position\)\n\1fingers\[id\] = when \(hit\) \{")
           down_match = down_pattern.search(p)
           if down_match:
               indent = down_match.group(1)
