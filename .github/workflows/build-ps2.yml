@@ -1580,7 +1580,7 @@ jobs:
           if "class OnStick(val stick: TouchControl.Stick, var value: Offset)" not in p:
               raise SystemExit("PointerId-owned analog finger state is missing")
           movement = re.search(
-              r"is Finger\\.OnStick\\s*->\\s*finger\\.value\\s*=\\s*stickValue\\(finger\\.stick,\\s*change\\.position\\)",
+              r"is Finger\.OnStick\s*->\s*finger\.value\s*=\s*stickValue\(finger\.stick,\s*change\.position\)",
               p,
               re.S,
           )
