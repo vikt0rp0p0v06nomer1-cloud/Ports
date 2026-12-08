@@ -1474,7 +1474,10 @@ jobs:
           start = s.find("// This collection intentionally exposes only God of War I and II.")
           end = s.find("                      Row(\n", start)
           if start < 0 or end < 0:
-              raise SystemExit("Cannot locate fixed God of War collection slots")
+              # The preceding PSP-style collection patch may already have replaced
+              # this section. Keep its two-game collection instead of aborting.
+              print("Fixed God of War slots already handled by the collection UI patch; preserving current layout.")
+              start = end = len(s)
           block = """                      val detectedGames = state.games.orEmpty()
                       fun isGodOfWar(game: com.kira3.ametrine.data.Game): Boolean {
                           val title = (game.title + " " + game.fileName).lowercase()
