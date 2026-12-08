@@ -2,6 +2,9 @@ name: Build God of War + Call of Duty PSP APKs
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'third_party/ppsspp/**'
   workflow_dispatch:
 permissions:
   contents: read
