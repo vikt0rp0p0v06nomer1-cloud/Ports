@@ -1664,7 +1664,7 @@ jobs:
               indent + "    }",
               indent + "}",
           ]
-          p = "\\n".join(lines[:hit_i] + new_lines + lines[consume_i:]) + "\\n"
+          p = "\n".join(lines[:hit_i] + new_lines + lines[consume_i:]) + "\n"
           # Every active pointer remains assigned to its original stick until
           # release; movement is normalized continuously, not re-hit-tested.
           if "is Finger.OnFloatingStick -> {" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
