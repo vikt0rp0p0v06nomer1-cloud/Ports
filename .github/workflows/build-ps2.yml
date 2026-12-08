@@ -1775,7 +1775,7 @@ jobs:
                       }
           """
           q = q.replace(anchor, carousel + "                      if (false) collectionSlots.forEachIndexed { index, slot ->", 1)
-          # PSP Collection's launcher uses a three-tab strip and the HQ hero label.
+          # PSP Collection launcher navigation: Home, Settings, Community and HQ hero.
           header = '                      Text(\n                          "GOD OF WAR",'
           nav = """                      Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                           OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("ГЛАВНАЯ") }
