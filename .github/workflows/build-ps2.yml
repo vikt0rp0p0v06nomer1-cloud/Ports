@@ -1249,7 +1249,7 @@ jobs:
           # ever meet the D-pad. Once acquired, a finger remains captured by
           # that same analog stick until lift, so a single drag can turn freely.
           import re
-          hit_pattern = r"(?ms)^    private fun hitTest\\(controls: List<TouchControl>, position: Offset\\): TouchControl\\? =\\n.*?^    }(?=\\n\\n    private fun TouchControl\\.Button\\.contains)"
+          hit_pattern = r"(?ms)^    private fun hitTest\(controls: List<TouchControl>, position: Offset\): TouchControl\? =\n.*?^    }(?=\n\n    private fun TouchControl\.Button\.contains)"
           new_hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
               // Prefer analog over D-pad in any shared edge area.
               controls.firstOrNull {
