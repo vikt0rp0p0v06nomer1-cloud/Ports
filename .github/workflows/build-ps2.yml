@@ -1412,7 +1412,11 @@ jobs:
                         }"""
           if move_anchor in p:
               p = p.replace(move_anchor, move_replacement, 1)
-          if move_replacement not in p:
+          # Upstream already captures the pointer by PointerId and updates
+          # its OnStick value continuously on every move. The exact formatting
+          # may differ, so verify the actual axis update rather than requiring
+          # a formatting-only brace/comment rewrite.
+          if "finger.value = stickValue(finger.stick, change.position)" not in p:
               raise SystemExit("Cannot verify continuous captured stick movement")
           pad.write_text(p)
 
