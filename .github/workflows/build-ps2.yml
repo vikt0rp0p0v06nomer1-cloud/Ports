@@ -1748,10 +1748,8 @@ jobs:
           pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
 
-          # Ensure no floating right-stick artwork can be rendered.
-          draw_loop = "for ((stick, origin) in tracker.floatingOrigins) {"
-          if draw_loop in p and "if (stick == PadStick.Right) continue" not in p:
-              p = p.replace(draw_loop, draw_loop + "\\n        if (stick == PadStick.Right) continue", 1)
+          # The earlier controls patch filters floating artwork to the left stick.
+          # Do not inject a second renderer branch here.
 
           # Keep the upstream button renderer unchanged. Separate D-pad controls
           # already have independent hit targets; avoid injecting renderer code
