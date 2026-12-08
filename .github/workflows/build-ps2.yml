@@ -1248,30 +1248,23 @@ jobs:
           # The analog stick must win hit-testing if the expanded touch areas
           # ever meet the D-pad. Once acquired, a finger remains captured by
           # that same analog stick until lift, so a single drag can turn freely.
-          old_hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? =
-          controls.firstOrNull {
-              when (it) {
-                  is TouchControl.Button -> it.contains(position)
-                  is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
-                  is TouchControl.Stick -> (position - it.center).getDistance() <= it.radius * 1.4f
-              }
-          }"""
+          import re
+          hit_pattern = r"(?ms)^    private fun hitTest\\(controls: List<TouchControl>, position: Offset\\): TouchControl\\? =\\n.*?^    }(?=\\n\\n    private fun TouchControl\\.Button\\.contains)"
           new_hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
-          // Prefer analog over D-pad in any shared edge area.
-          controls.firstOrNull {
-              it is TouchControl.Stick && (position - it.center).getDistance() <= it.radius * 1.4f
-          }?.let { return it }
-          return controls.firstOrNull {
-              when (it) {
-                  is TouchControl.Button -> it.contains(position)
-                  is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
-                  is TouchControl.Stick -> false
+              // Prefer analog over D-pad in any shared edge area.
+              controls.firstOrNull {
+                  it is TouchControl.Stick && (position - it.center).getDistance() <= it.radius * 1.4f
+              }?.let { return it }
+              return controls.firstOrNull {
+                  when (it) {
+                      is TouchControl.Button -> it.contains(position)
+                      is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
+                      is TouchControl.Stick -> false
+                  }
               }
-          }
           }"""
-          if old_hit in p:
-              p = p.replace(old_hit, new_hit, 1)
-          elif "Prefer analog over D-pad in any shared edge area." not in p:
+          p, hit_count = re.subn(hit_pattern, lambda _: new_hit, p, count=1)
+          if hit_count != 1 and "Prefer analog over D-pad in any shared edge area." not in p:
               raise SystemExit("Could not locate stick hit-test implementation")
 
           # Smooth 360-degree radial response with a small center dead-zone.
