@@ -1607,6 +1607,59 @@ jobs:
               raise SystemExit("Could not hide right camera gesture artwork")
           if "Finger.OnFloatingStick" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
               raise SystemExit("Captured PSP-style analog X/Y path is missing")
+
+          # Match the PSP Collection touch priority: face/shoulder buttons first,
+          # then a dynamic left stick in the lower-left 42% zone. This zone must
+          # override the overlapping D-pad; otherwise the D-pad consumes the tap
+          # and the player gets button-like eight-way movement instead of analog.
+          p = p.replace("    var areaWidth = 0f", "    var areaWidth = 0f\\n    var areaHeight = 0f", 1)
+          p = p.replace("tracker.areaWidth = size.width.toFloat()", "tracker.areaWidth = size.width.toFloat()\\n                        tracker.areaHeight = size.height.toFloat()", 1)
+          start = p.find("                change.changedToDown() -> {")
+          if start < 0:
+              raise SystemExit("Cannot locate TouchTracker pointer-down branch")
+          depth = 0
+          end = -1
+          for i in range(start, len(p)):
+              if p[i] == "{": depth += 1
+              elif p[i] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      end = i + 1
+                      break
+          if end < 0:
+              raise SystemExit("Cannot safely bound TouchTracker pointer-down branch")
+          branch = """                change.changedToDown() -> {
+                    val button = controls.filterIsInstance<TouchControl.Button>()
+                        .firstOrNull { it.contains(change.position) }
+                    val leftZone = change.position.x < areaWidth * 0.42f &&
+                        change.position.y > areaHeight * 0.42f
+                    if (button != null) {
+                        fingers[id] = Finger.OnButton(button.button)
+                    } else if (leftZone) {
+                        val taken = fingers.values.any {
+                            it is Finger.OnFloatingStick && it.stick == PadStick.Left
+                        }
+                        if (!floating || taken || change.position.y < gameBottom) continue
+                        fingers[id] = Finger.OnFloatingStick(PadStick.Left, change.position, Offset.Zero)
+                    } else {
+                        val hit = hitTest(controls, change.position)
+                        fingers[id] = when (hit) {
+                            is TouchControl.Button -> Finger.OnButton(hit.button)
+                            is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))
+                            is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))
+                            null -> {
+                                val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
+                                val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
+                                if (!floating || taken || change.position.y < gameBottom) continue
+                                Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+                            }
+                        }
+                    }
+                    change.consume()
+                }"""
+          p = p[:start] + branch + p[end:]
+          if "areaHeight = 0f" not in p or "areaHeight = size.height.toFloat()" not in p:
+              raise SystemExit("PSP-style left stick zone dimensions were not installed")
           pad.write_text(p)
           PY
       # Left-stick input uses the upstream captured-pointer implementation; avoid a brittle source splice here.
