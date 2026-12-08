@@ -1773,7 +1773,7 @@ jobs:
                       } else """
               p = p[:idx] + arrow + p[idx:]
           pad.write_text(p)
-          print(f"Removed {removed} fixed right-stick controls; split {len(matches)} D-pad layout(s).")
+          print(f"Removed {removed} fixed right-stick controls; split {replaced} D-pad layout(s).")
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
