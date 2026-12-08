@@ -1667,8 +1667,12 @@ jobs:
           p = "\n".join(lines[:hit_i] + new_lines + lines[consume_i:]) + "\n"
           # Every active pointer remains assigned to its original stick until
           # release; movement is normalized continuously, not re-hit-tested.
-          if "is Finger.OnFloatingStick -> {" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
+          # Validate the actual upstream movement path without relying on
+          # whitespace-sensitive formatting of Kotlin branches.
+          if "Finger.OnFloatingStick" not in p or "onStick(stick, value.x, value.y)" not in p:
               raise SystemExit("Continuous analog pointer path is incomplete")
+          if "finger.value = if (distance > 1f) v / distance else v" not in p:
+              raise SystemExit("Floating-stick movement normalization is missing")
           if "tracker.areaHeight = size.height" not in p:
               raise SystemExit("Touch surface height was not connected to the hit zone")
           pad.write_text(p)
