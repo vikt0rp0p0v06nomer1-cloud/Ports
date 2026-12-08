@@ -283,8 +283,8 @@ jobs:
               "floatingSticks = true,",
               1,
           )
-          if "floatingSticks = false," not in e:
-              raise SystemExit("Could not lock visible left/right analog sticks")
+          if "floatingSticks = true," not in e:
+              raise SystemExit("Could not enable PSP-style floating analog sticks")
           emu.write_text(e)
 
           # PSP Collection-inspired dark metallic controls with bronze rims and red press feedback.
