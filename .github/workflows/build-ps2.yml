@@ -639,6 +639,16 @@ jobs:
           # action buttons on the right, Select/Start along the bottom centre.
           layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
           q = layout.read_text()
+          if "TouchControl.DPad(" not in q:
+              candidates = [
+                  p for p in Path("app/src/main/java").rglob("*.kt")
+                  if "TouchControl.DPad(" in p.read_text(errors="ignore")
+                  and "TouchControl.Stick(PadStick.Left" in p.read_text(errors="ignore")
+              ]
+              if len(candidates) != 1:
+                  raise SystemExit(f"Expected one Kotlin touch layout file, found {len(candidates)}: {[str(p) for p in candidates]}")
+              layout = candidates[0]
+              q = layout.read_text()
           start = q.index("private fun landscapeLayout(")
           end = q.index("\nprivate fun portraitLayout(", start)
           custom = """private fun landscapeLayout(size: Size, maxUnit: Float): TouchPadLayout {
