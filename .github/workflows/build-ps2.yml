@@ -1579,7 +1579,12 @@ jobs:
           """ + p[ve:]
           if "class OnStick(val stick: TouchControl.Stick, var value: Offset)" not in p:
               raise SystemExit("PointerId-owned analog finger state is missing")
-          if "is Finger.OnStick ->" not in p or "finger.value = stickValue(finger.stick, change.position)" not in p:
+          movement = re.search(
+              r"is Finger\\.OnStick\\s*->\\s*finger\\.value\\s*=\\s*stickValue\\(finger\\.stick,\\s*change\\.position\\)",
+              p,
+              re.S,
+          )
+          if not movement:
               raise SystemExit("Captured finger movement is not updating analog X/Y")
           if "sink.onStick(stick, value.x, value.y)" not in p:
               raise SystemExit("Analog X/Y is not reaching the emulator input sink")
