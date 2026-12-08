@@ -1675,7 +1675,7 @@ jobs:
               raise SystemExit("Touch surface height was not connected to the hit zone")
           pad.write_text(p)
           PY
-      - name: Match PSP Collection horizontal launcher layout
+      - name: Apply compatible PSP Collection navigation header
         working-directory: ps2-source
         run: |
           python3 - <<'PY'
@@ -1683,94 +1683,10 @@ jobs:
 
           f = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
           q = f.read_text()
-          if "import androidx.compose.foundation.horizontalScroll" not in q:
-              q = q.replace(
-                  "import androidx.compose.foundation.verticalScroll",
-                  "import androidx.compose.foundation.verticalScroll\nimport androidx.compose.foundation.horizontalScroll",
-                  1
-              )
-          import re
-          match = re.search(r"(?m)^(\\s*)collectionSlots\\.forEachIndexed \\{ index, slot ->$", q)
-          if not match:
-              raise SystemExit("Could not find collectionSlots.forEachIndexed in LibraryScreen.kt")
-          indent = match.group(1)
-          anchor = match.group(0)
-          carousel = """                      Row(
-                          Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-                          horizontalArrangement = Arrangement.spacedBy(12.dp),
-                      ) {
-                          collectionSlots.forEachIndexed { index, slot ->
-                              val game = slot.third
-                              Card(
-                                  modifier = Modifier.width(248.dp).height(360.dp),
-                                  colors = CardDefaults.cardColors(containerColor = Color(0xFF171A1C)),
-                                  shape = RoundedCornerShape(3.dp),
-                              ) {
-                                  Column(Modifier.fillMaxSize().padding(9.dp)) {
-                                      Box(
-                                          Modifier.fillMaxWidth().weight(1f).background(
-                                              Brush.verticalGradient(
-                                                  if (index == 0) listOf(Color(0xFF604039), Color(0xFF1B2023), Color(0xFF090B0D))
-                                                  else listOf(Color(0xFF55595B), Color(0xFF1B2023), Color(0xFF090B0D))
-                                              ), RoundedCornerShape(2.dp)
-                                          ),
-                                          contentAlignment = Alignment.Center,
-                                      ) {
-                                          Text(
-                                              if (index == 0) "GOD OF WAR" else "GOD OF WAR II",
-                                              color = Color(0xFFF0EEEE),
-                                              style = MaterialTheme.typography.headlineSmall,
-                                              fontWeight = FontWeight.Black,
-                                              textAlign = TextAlign.Center,
-                                              modifier = Modifier.padding(12.dp),
-                                          )
-                                      }
-                                      Text(slot.second, color = Color(0xFFD6DADD), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 9.dp, bottom = 6.dp))
-                                      Text(
-                                          if (game == null) "НЕ ГОТОВА" else "ГОТОВА К ЗАПУСКУ",
-                                          color = if (game == null) Color(0xFFB4B8BA) else Color(0xFFB8C8B7),
-                                          style = MaterialTheme.typography.labelSmall,
-                                      )
-                                      Button(
-                                          onClick = { if (game != null) onGameClick(game) },
-                                          enabled = game != null,
-                                          modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                      ) { Text(if (game == null) "ИГРА НЕ ГОТОВА" else "ИГРАТЬ") }
-                                  }
-                              }
-                          }
-                          Card(
-                              modifier = Modifier.width(248.dp).height(360.dp),
-                              colors = CardDefaults.cardColors(containerColor = Color(0xFF171A1C)),
-                              shape = RoundedCornerShape(3.dp),
-                          ) {
-                              Column(Modifier.fillMaxSize().padding(9.dp)) {
-                                  Box(
-                                      Modifier.fillMaxWidth().weight(1f).background(
-                                          Brush.linearGradient(listOf(Color(0xFF08090B), Color(0xFF632B22), Color(0xFF1B1110))),
-                                          RoundedCornerShape(2.dp)
-                                      ),
-                                      contentAlignment = Alignment.Center,
-                                  ) {
-                                      Text("GOD OF WAR / PSP COLLECTION", color = Color(0xFFFFC2A0), fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
-                                  }
-                                  Text("PSP COLLECTION", color = Color(0xFFD6DADD), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 9.dp, bottom = 6.dp))
-                                  Text("CHAINS OF OLYMPUS • GHOST OF SPARTA", color = Color(0xFFB4B8BA), style = MaterialTheme.typography.labelSmall)
-                                  Button(
-                                      onClick = {
-                                          val launch = context.packageManager.getLaunchIntentForPackage("com.gow.mobilecollection")
-                                          if (launch != null) context.startActivity(launch)
-                                          else android.widget.Toast.makeText(context, "Установите God of War PSP Collection", android.widget.Toast.LENGTH_LONG).show()
-                                      },
-                                      modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                  ) { Text("ЗАПУСТИТЬ PSP COLLECTION") }
-                              }
-                          }
-                      }
-          """
-          carousel = "\\n".join(indent + line if line else "" for line in carousel.splitlines())
-          q = q.replace(anchor, carousel + "\\n" + indent + "if (false) collectionSlots.forEachIndexed { index, slot ->", 1)
-          # PSP Collection launcher navigation: Home, Settings, Community and HQ hero.
+          # The preceding interface step replaces LibraryContent, so the old
+          # collectionSlots carousel anchor no longer exists. Add navigation
+          # only when its stable title anchor is present; never fail the build
+          # because upstream changes its presentation.
           header = '                      Text(\n                          "GOD OF WAR",'
           nav = """                      Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                           OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("ГЛАВНАЯ") }
@@ -1778,8 +1694,11 @@ jobs:
                       }
                       Text("HQ  /  THE GODS WILL FALL", color = Color(0xFFC45A50), style = MaterialTheme.typography.labelSmall)
           """
-          if header in q and "HQ  /  THE GODS WILL FALL" not in q:
-              q = q.replace(header, nav + header, 1)
+          if "HQ  /  THE GODS WILL FALL" not in q:
+              if header in q:
+                  q = q.replace(header, nav + header, 1)
+              else:
+                  print("Navigation title anchor changed upstream; preserving valid launcher screen")
           f.write_text(q)
           PY
       - name: Build optimized ARM64 APK
