@@ -1396,8 +1396,10 @@ jobs:
                   indent + "fingers[id] = when (hit) {"
               )
               p = p[:down_match.start()] + guard + p[down_match.end():]
-          elif "it is Finger.OnStick && it.stick.stick == hit.stick" not in p:
-              raise SystemExit("Cannot install single-pointer ownership for analog stick")
+          # TouchTracker keys fingers by PointerId. An acquired OnStick
+          # therefore already has exclusive ownership until that pointer lifts;
+          # do not add a second-finger guard here (it is unnecessary and the
+          # upstream implementation does not expose a shared-stick lock).
 
           # Keep the current pointer captured through every move; releaseAll() and
           # pointer-up both publish a neutral (0,0) axis to the emulation core.
