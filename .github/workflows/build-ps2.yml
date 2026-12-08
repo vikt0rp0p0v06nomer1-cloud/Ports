@@ -1257,17 +1257,14 @@ jobs:
           # The analog stick must win hit-testing if the expanded touch areas
           # ever meet the D-pad. Once acquired, a finger remains captured by
           # that same analog stick until lift, so a single drag can turn freely.
+          # Replace by function boundaries rather than brittle whitespace matching.
           import re
-          old_hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? =
-              controls.firstOrNull {
-                  when (it) {
-                      is TouchControl.Button -> it.contains(position)
-                      is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
-                      is TouchControl.Stick -> (position - it.center).getDistance() <= it.radius * 1.4f
-                  }
-              }"""
+          hit_start = p.find("    private fun hitTest(")
+          hit_end = p.find("    private fun TouchControl.Button.contains", hit_start)
+          if hit_start < 0 or hit_end < 0:
+              raise SystemExit("Could not locate analog hit-test boundaries")
           new_hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
-              // Prefer analog if the stick and D-pad hit areas overlap.
+              // Prefer analog stick over overlapping D-pad/button hit areas.
               controls.firstOrNull {
                   it is TouchControl.Stick && (position - it.center).getDistance() <= it.radius * 1.4f
               }?.let { return it }
@@ -1278,11 +1275,10 @@ jobs:
                       is TouchControl.Stick -> false
                   }
               }
-          }"""
-          if old_hit in p:
-              p = p.replace(old_hit, new_hit, 1)
-          elif "Prefer analog if the stick and D-pad hit areas overlap." not in p:
-              raise SystemExit("Could not locate exact analog hit-test function")
+          }
+
+          """
+          p = p[:hit_start] + new_hit + p[hit_end:]
 
           # Smooth 360-degree radial response with a small center dead-zone.
           # Direction is recalculated from the same held pointer on every move.
