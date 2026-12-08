@@ -1646,7 +1646,7 @@ jobs:
                             Finger.OnFloatingStick(stick, change.position, Offset.Zero)
                         }
                     }
-"""
+          """
           new = """                    val hit = hitTest(controls, change.position)
                     val leftAnalogZone = floating &&
                         change.position.x < areaWidth * 0.42f &&
@@ -1671,7 +1671,7 @@ jobs:
                             }
                         }
                     }
-"""
+          """
           if old not in p:
               raise SystemExit("Could not find the exact PSP-compatible touch-down dispatch block")
           p = p.replace(old, new, 1)
@@ -1773,7 +1773,7 @@ jobs:
                               }
                           }
                       }
-"""
+          """
           q = q.replace(anchor, carousel + "                      if (false) collectionSlots.forEachIndexed { index, slot ->", 1)
           # PSP Collection's launcher uses a three-tab strip and the HQ hero label.
           header = '                      Text(\n                          "GOD OF WAR",'
@@ -1782,7 +1782,7 @@ jobs:
                           OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Text("НАСТРОЙКИ") }
                       }
                       Text("HQ  /  THE GODS WILL FALL", color = Color(0xFFC45A50), style = MaterialTheme.typography.labelSmall)
-"""
+          """
           if header in q and "HQ  /  THE GODS WILL FALL" not in q:
               q = q.replace(header, nav + header, 1)
           f.write_text(q)
