@@ -1281,26 +1281,23 @@ jobs:
           p = p[:hit_start] + new_hit + p[hit_end:]
 
           # Smooth 360-degree radial response with a small center dead-zone.
-          # Direction is recalculated from the same held pointer on every move.
-          old_value = """    private fun stickValue(stick: TouchControl.Stick, position: Offset): Offset {
-          val v = (position - stick.center) / stick.radius
-          val distance = v.getDistance()
-          return if (distance > 1f) v / distance else v
-          }"""
+          # Replace the complete function by its stable declaration boundaries.
+          value_start = p.find("    private fun stickValue(")
+          value_end = p.find("    private companion object", value_start)
+          if value_start < 0 or value_end < 0:
+              raise SystemExit("Could not locate analog stick response boundaries")
           new_value = """    private fun stickValue(stick: TouchControl.Stick, position: Offset): Offset {
-          val raw = (position - stick.center) / stick.radius
-          val distance = raw.getDistance()
-          if (distance <= STICK_DEAD_ZONE) return Offset.Zero
-          val magnitude = ((distance - STICK_DEAD_ZONE) / (1f - STICK_DEAD_ZONE)).coerceIn(0f, 1f)
-          val direction = raw / distance
-          return direction * magnitude
-          }"""
-          if old_value in p:
-              p = p.replace(old_value, new_value, 1)
-          elif "STICK_DEAD_ZONE" not in p:
-              raise SystemExit("Could not locate analog stick response function")
-          p = p.replace("const val DIAGONAL = 0.383f", "const val DIAGONAL = 0.383f\n        const val STICK_DEAD_ZONE = 0.06f", 1)
+              val raw = (position - stick.center) / stick.radius
+              val distance = raw.getDistance()
+              if (distance <= STICK_DEAD_ZONE) return Offset.Zero
+              val magnitude = ((distance - STICK_DEAD_ZONE) / (1f - STICK_DEAD_ZONE)).coerceIn(0f, 1f)
+              return (raw / distance) * magnitude
+          }
 
+          """
+          p = p[:value_start] + new_value + p[value_end:]
+          if "const val STICK_DEAD_ZONE" not in p:
+              p = p.replace("const val DIAGONAL = 0.383f", "const val DIAGONAL = 0.383f\n        const val STICK_DEAD_ZONE = 0.06f", 1)
           # R2 is a drawn trigger symbol in the same dark-metal / bronze / red
           # visual language as the other God of War touch-button artwork.
           old_condition = "control.button == PadButton.L1 || control.button == PadButton.Triangle"
