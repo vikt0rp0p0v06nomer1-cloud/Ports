@@ -1155,7 +1155,7 @@ jobs:
               raise SystemExit("Could not find the PS2 launcher footer for the PSP app shortcut")
           psp_button = """Button(
                           onClick = {
-                              val launch = context.packageManager.getLaunchIntentForPackage("com.gow.pspmobilecollection")
+                              val launch = context.packageManager.getLaunchIntentForPackage("com.gow.mobilecollection")
                               if (launch != null) context.startActivity(launch)
                               else android.widget.Toast.makeText(context, "Установите God of War PSP Collection, чтобы открыть PSP-версию.", android.widget.Toast.LENGTH_LONG).show()
                           },
@@ -1241,8 +1241,8 @@ jobs:
           # Allow Android 11+ to discover the installed PSP port package.
           manifest = Path("app/src/main/AndroidManifest.xml")
           a = manifest.read_text()
-          if 'com.gow.pspmobilecollection' not in a:
-              a = a.replace('<application', '<queries><package android:name="com.gow.pspmobilecollection" /></queries>\n    <application', 1)
+          if 'com.gow.mobilecollection' not in a:
+              a = a.replace('<application', '<queries><package android:name="com.gow.mobilecollection" /></queries>\n    <application', 1)
           manifest.write_text(a)
           PY
       - name: Fix continuous left analog input and draw R2 trigger artwork
@@ -1309,6 +1309,158 @@ jobs:
           p = p.replace("PadButton.R1 -> {", "PadButton.R2 -> {", 1)
 
           pad.write_text(p)
+          PY
+      - name: Rebuild true 360-degree left stick and PSP Collection home tile
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # --- True captured analog stick: one pointer owns the stick until release. ---
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+
+          # Read touch events in the initial pass so another overlay cannot consume
+          # a move before the analog tracker sees it.
+          old_loop = "while (true) tracker.handle(awaitPointerEvent().changes)"
+          new_loop = "while (true) tracker.handle(awaitPointerEvent(PointerEventPass.Initial).changes)"
+          if old_loop in p:
+              p = p.replace(old_loop, new_loop, 1)
+          if new_loop not in p:
+              raise SystemExit("Touch tracker event loop was not updated to the initial pointer pass")
+
+          # The stick hit target is tested before the D-pad. Once the pointer is
+          # assigned to OnStick, moves never run hit-testing again: all directions
+          # and diagonals are continuous until that exact pointer is lifted.
+          hit_start = p.find("    private fun hitTest(")
+          hit_end = p.find("    private fun TouchControl.Button.contains", hit_start)
+          if hit_start < 0 or hit_end < 0:
+              raise SystemExit("Cannot find TouchTracker.hitTest boundaries")
+          hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
+              controls.filterIsInstance<TouchControl.Stick>().firstOrNull {
+                  (position - it.center).getDistance() <= it.radius * 1.55f
+              }?.let { return it }
+              return controls.firstOrNull {
+                  when (it) {
+                      is TouchControl.Button -> it.contains(position)
+                      is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.10f
+                      is TouchControl.Stick -> false
+                  }
+              }
+          }
+
+          """
+          p = p[:hit_start] + hit + p[hit_end:]
+
+          # Radial response, not eight-way/D-pad quantization. A small dead-zone
+          # removes drift; direction remains free through all 360 degrees.
+          value_start = p.find("    private fun stickValue(")
+          value_end = p.find("    private companion object", value_start)
+          if value_start < 0 or value_end < 0:
+              raise SystemExit("Cannot find TouchTracker.stickValue boundaries")
+          value = """    private fun stickValue(stick: TouchControl.Stick, position: Offset): Offset {
+              val delta = position - stick.center
+              val distance = delta.getDistance()
+              if (distance <= stick.radius * STICK_DEAD_ZONE) return Offset.Zero
+              val magnitude = ((distance / stick.radius - STICK_DEAD_ZONE) /
+                  (1f - STICK_DEAD_ZONE)).coerceIn(0f, 1f)
+              return (delta / distance) * magnitude
+          }
+
+          """
+          p = p[:value_start] + value + p[value_end:]
+          p = re.sub(
+              r"const val STICK_DEAD_ZONE = [0-9.]+f",
+              "const val STICK_DEAD_ZONE = 0.035f",
+              p,
+              count=1,
+          )
+          if "const val STICK_DEAD_ZONE" not in p:
+              p = p.replace("const val DIAGONAL = 0.383f",
+                            "const val DIAGONAL = 0.383f\n        const val STICK_DEAD_ZONE = 0.035f", 1)
+
+          # A stick is single-owner: a second finger cannot steal its axis.
+          down_anchor = "                    val hit = hitTest(controls, change.position)\n                    fingers[id] = when (hit) {"
+          down_replacement = """                    val hit = hitTest(controls, change.position)
+                    if (hit is TouchControl.Stick && fingers.values.any {
+                            it is Finger.OnStick && it.stick.stick == hit.stick
+                        }) {
+                        change.consume()
+                        continue
+                    }
+                    fingers[id] = when (hit) {"""
+          if down_anchor in p:
+              p = p.replace(down_anchor, down_replacement, 1)
+          elif "it is Finger.OnStick && it.stick.stick == hit.stick" not in p:
+              raise SystemExit("Cannot install single-pointer ownership for analog stick")
+
+          # Keep the current pointer captured through every move; releaseAll() and
+          # pointer-up both publish a neutral (0,0) axis to the emulation core.
+          move_anchor = """                        is Finger.OnStick ->
+                            finger.value = stickValue(finger.stick, change.position)"""
+          move_replacement = """                        is Finger.OnStick -> {
+                            // The pointer id is the key in fingers; do not re-hit-test
+                            // or convert this continuous movement into D-pad buttons.
+                            finger.value = stickValue(finger.stick, change.position)
+                        }"""
+          if move_anchor in p:
+              p = p.replace(move_anchor, move_replacement, 1)
+          if move_replacement not in p:
+              raise SystemExit("Cannot verify continuous captured stick movement")
+          pad.write_text(p)
+
+          # --- Separate the left analog control from the D-pad visually and in hitboxes. ---
+          layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
+          q = layout.read_text()
+          old_dpad = "add(TouchControl.DPad(at(0.12f, 0.50f), 0.85f * u))"
+          old_stick = "add(TouchControl.Stick(PadStick.Left, at(0.12f, 0.84f), 0.72f * u))"
+          if old_dpad not in q or old_stick not in q:
+              raise SystemExit("Expected PS2 D-pad/left-stick layout not found")
+          q = q.replace(old_dpad, "add(TouchControl.DPad(at(0.11f, 0.52f), 0.78f * u))", 1)
+          q = q.replace(old_stick, "add(TouchControl.Stick(PadStick.Left, at(0.30f, 0.79f), 0.78f * u))", 1)
+          layout.write_text(q)
+
+          # --- Match the PSP Collection launcher composition, but brand it PS2. ---
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          q = library.read_text()
+          q = q.replace("GOD OF WAR  /  PSP COLLECTION", "GOD OF WAR  /  PS2 COLLECTION")
+          q = q.replace("PLAY THE LEGEND  /  PSP COLLECTION", "PLAY THE LEGEND  /  PS2 COLLECTION")
+
+          # Add a third horizontal tile in the place of the PSP launcher's old
+          # Coming Soon slot. It opens the installed PSP Collection app directly.
+          loop_start = re.search(r"(?m)^([ ]*)games\.forEachIndexed \{ index, game ->\n", q)
+          if not loop_start:
+              raise SystemExit("Cannot find the PSP-style horizontal game carousel")
+          ind = loop_start.group(1)
+          loop_close = re.search(r"(?m)^" + re.escape(ind) + r"    \}\n", q[loop_start.end():])
+          if not loop_close:
+              raise SystemExit("Cannot find the end of the horizontal game-card loop")
+          insert_at = loop_start.end() + loop_close.end()
+          if "ЗАПУСТИТЬ PSP COLLECTION" not in q:
+              tile = (
+                  ind + "    Card(modifier = Modifier.width(260.dp).padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF241713)), shape = RoundedCornerShape(10.dp)) {\n" +
+                  ind + "        Column(Modifier.fillMaxWidth()) {\n" +
+                  ind + "            Box(Modifier.fillMaxWidth().height(142.dp).background(Brush.linearGradient(listOf(Color(0xFF08090B), Color(0xFF632B22), Color(0xFF1B1110))), RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)), contentAlignment = Alignment.Center) {\n" +
+                  ind + '                Text("GOD OF WAR  /  PSP COLLECTION", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))\n' +
+                  ind + "            }\n" +
+                  ind + "            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {\n" +
+                  ind + '                Text("PSP COLLECTION", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n' +
+                  ind + '                Text("CHAINS OF OLYMPUS  •  GHOST OF SPARTA", color = Color(0xFFCDB9A4), style = MaterialTheme.typography.bodySmall)\n' +
+                  ind + '                Button(onClick = { val launch = context.packageManager.getLaunchIntentForPackage("com.gow.mobilecollection"); if (launch != null) context.startActivity(launch) else android.widget.Toast.makeText(context, "Установите God of War PSP Collection", android.widget.Toast.LENGTH_LONG).show() }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("ЗАПУСТИТЬ PSP COLLECTION") }\n' +
+                  ind + "            }\n" +
+                  ind + "        }\n" +
+                  ind + "    }\n"
+              )
+              q = q[:insert_at] + tile + q[insert_at:]
+          library.write_text(q)
+
+          # Android 11+ package visibility: use the real PSP Collection application id.
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          a = manifest.read_text().replace("com.gow.pspmobilecollection", "com.gow.mobilecollection")
+          if "com.gow.mobilecollection" not in a:
+              a = a.replace("<application", '<queries><package android:name="com.gow.mobilecollection" /></queries>\n    <application', 1)
+          manifest.write_text(a)
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
