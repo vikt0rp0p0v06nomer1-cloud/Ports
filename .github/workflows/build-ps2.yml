@@ -1609,6 +1609,81 @@ jobs:
               raise SystemExit("Captured PSP-style analog X/Y path is missing")
           pad.write_text(p)
           PY
+      - name: Fix PSP-style left analog capture zone
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+
+          # Match PSP Collection's actual left-stick hit zone: lower-left touch
+          # always owns the analog pointer, even where the old D-pad hit circle
+          # overlapped it. Face/shoulder buttons retain their normal priority.
+          if "var areaHeight = 0f" not in p:
+              p = p.replace(
+                  "    var areaWidth = 0f\n",
+                  "    var areaWidth = 0f\n    var areaHeight = 0f\n",
+                  1,
+              )
+          if "tracker.areaHeight = size.height" not in p:
+              p = p.replace(
+                  "                        tracker.areaWidth = size.width.toFloat()\n",
+                  "                        tracker.areaWidth = size.width.toFloat()\n                        tracker.areaHeight = size.height.toFloat()\n",
+                  1,
+              )
+
+          old = """                    val hit = hitTest(controls, change.position)
+                    fingers[id] = when (hit) {
+                        is TouchControl.Button -> Finger.OnButton(hit.button)
+                        is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))
+                        is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))
+                        null -> {
+                            val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
+                            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
+                            if (!floating || taken || change.position.y < gameBottom) continue
+                            Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+                        }
+                    }
+"""
+          new = """                    val hit = hitTest(controls, change.position)
+                    val leftAnalogZone = floating &&
+                        change.position.x < areaWidth * 0.42f &&
+                        change.position.y > maxOf(gameBottom, areaHeight * 0.42f) &&
+                        hit !is TouchControl.Button
+                    if (leftAnalogZone) {
+                        val alreadyHeld = fingers.values.any {
+                            it is Finger.OnFloatingStick && it.stick == PadStick.Left
+                        }
+                        if (alreadyHeld) continue
+                        fingers[id] = Finger.OnFloatingStick(PadStick.Left, change.position, Offset.Zero)
+                    } else {
+                        fingers[id] = when (hit) {
+                            is TouchControl.Button -> Finger.OnButton(hit.button)
+                            is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))
+                            is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))
+                            null -> {
+                                val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
+                                val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
+                                if (!floating || taken || change.position.y < gameBottom) continue
+                                Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+                            }
+                        }
+                    }
+"""
+          if old not in p:
+              raise SystemExit("Could not find the exact PSP-compatible touch-down dispatch block")
+          p = p.replace(old, new, 1)
+
+          # Every active pointer remains assigned to its original stick until
+          # release; movement is normalized continuously, not re-hit-tested.
+          if "is Finger.OnFloatingStick -> {" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
+              raise SystemExit("Continuous analog pointer path is incomplete")
+          if "tracker.areaHeight = size.height" not in p:
+              raise SystemExit("Touch surface height was not connected to the hit zone")
+          pad.write_text(p)
+          PY
       - name: Match PSP Collection horizontal launcher layout
         working-directory: ps2-source
         run: |
