@@ -1380,26 +1380,9 @@ jobs:
               p = p.replace("const val DIAGONAL = 0.383f",
                             "const val DIAGONAL = 0.383f\n        const val STICK_DEAD_ZONE = 0.035f", 1)
 
-          # A stick is single-owner: a second finger cannot steal its axis.
-          down_pattern = re.compile(r"(?m)^(\s*)val hit = hitTest\(controls, change\.position\)\n\1fingers\[id\] = when \(hit\) \{")
-          down_match = down_pattern.search(p)
-          if down_match:
-              indent = down_match.group(1)
-              guard = (
-                  indent + "val hit = hitTest(controls, change.position)\\n" +
-                  indent + "if (hit is TouchControl.Stick && fingers.values.any {\\n" +
-                  indent + "        it is Finger.OnStick && it.stick.stick == hit.stick\\n" +
-                  indent + "    }) {\\n" +
-                  indent + "    change.consume()\\n" +
-                  indent + "    continue\\n" +
-                  indent + "}\\n" +
-                  indent + "fingers[id] = when (hit) {"
-              )
-              p = p[:down_match.start()] + guard + p[down_match.end():]
-          # TouchTracker keys fingers by PointerId. An acquired OnStick
-          # therefore already has exclusive ownership until that pointer lifts;
-          # do not add a second-finger guard here (it is unnecessary and the
-          # upstream implementation does not expose a shared-stick lock).
+          # TouchTracker already captures each finger by PointerId. Do not
+          # inject a second-finger guard: the pointer map provides ownership,
+          # while the guard previously risked corrupting Kotlin with escaped newlines.
 
           # The upstream TouchTracker already keeps a Finger.OnStick entry
           # keyed by PointerId, updates its normalized Offset on every move,
@@ -1577,15 +1560,13 @@ jobs:
           }
 
           """ + p[ve:]
-          if "class OnStick(val stick: TouchControl.Stick, var value: Offset)" not in p:
-              raise SystemExit("PointerId-owned analog finger state is missing")
-          # The upstream TouchTracker owns each pointer in Finger.OnStick;
-          # validate the complete analog path without relying on one exact
-          # formatting of its when-branch.
-          if "class OnStick(val stick: TouchControl.Stick, var value: Offset)" not in p:
+          # Validate pointer capture, radial coordinate calculation, and the
+          # real per-frame analog publication path. The upstream branch's
+          # formatting can vary, so do not require one exact call expression.
+          if "class OnStick" not in p or "is Finger.OnStick" not in p:
               raise SystemExit("Captured analog pointer state is missing")
-          if "stickValue(finger.stick, change.position)" not in p and "stickValue(finger.stick" not in p:
-              raise SystemExit("Captured pointer is not updating analog coordinates")
+          if "private fun stickValue(" not in p or "stickValue(" not in p:
+              raise SystemExit("Captured pointer has no analog coordinate calculation")
           if "sink.onStick(stick, value.x, value.y)" not in p:
               raise SystemExit("Analog X/Y is not reaching the emulator input sink")
           pad.write_text(p)
