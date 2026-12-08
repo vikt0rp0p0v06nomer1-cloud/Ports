@@ -283,17 +283,17 @@ jobs:
           ss = ss.replace(old, new, 1)
           settings.write_text(ss)
 
-          # Keep both physical virtual sticks visible. The right stick is the camera stick;
-          # do not replace it with a chord/gesture or floating touch zone.
+          # Replace the failed fixed joystick with PSP Collection's dynamic-origin model:
+          # touch-down becomes the analog base; the same pointer moves continuously.
           emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
           e = emu.read_text()
           e = e.replace(
               "floatingSticks = settings?.controls?.stickMode == 1,",
-              "floatingSticks = false,",
+              "floatingSticks = true,",
               1,
           )
-          if "floatingSticks = false," not in e:
-              raise SystemExit("Could not restore fixed analog stick with live moving cap")
+          if "floatingSticks = true," not in e:
+              raise SystemExit("Could not enable PSP Collection dynamic-origin analog input")
           emu.write_text(e)
 
           # PSP Collection-inspired dark metallic controls with bronze rims and red press feedback.
@@ -1574,6 +1574,39 @@ jobs:
               raise SystemExit("Analog X/Y is not reaching the emulator input sink")
           if "stick.radius * 1.22f" not in p or "stick.radius * 1.75f" in p:
               raise SystemExit("Analog stick hit-zone is too large or was not reduced")
+          pad.write_text(p)
+          PY
+      - name: Rebuild touch input from PSP Collection source behavior
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          e = e.replace("floatingSticks = false,", "floatingSticks = true,", 1)
+          if "floatingSticks = true," not in e:
+              raise SystemExit("PSP Collection dynamic analog mode was not enabled")
+          emu.write_text(e)
+
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          # PSP source: the finger-down point is the base; movement from that
+          # point is normalized to a circular radius and published as analog X/Y.
+          p = p.replace(
+              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * FLOATING_RADIUS_UNITS",
+              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * 0.77f"
+          )
+          p = p.replace("val knobRadius = radius * 0.48f", "val knobRadius = radius * 0.35f", 1)
+          p = p.replace(
+              "for ((stick, origin) in tracker.floatingOrigins) {\n        val radius = tracker.floatingRadius()",
+              "for ((stick, origin) in tracker.floatingOrigins) {\n        if (stick == PadStick.Right) continue\n        val radius = tracker.floatingRadius()",
+              1
+          )
+          if "if (stick == PadStick.Right) continue" not in p:
+              raise SystemExit("Could not hide right camera gesture artwork")
+          if "Finger.OnFloatingStick" not in p or "sink.onStick(stick, value.x, value.y)" not in p:
+              raise SystemExit("Captured PSP-style analog X/Y path is missing")
           pad.write_text(p)
           PY
       - name: Build optimized ARM64 APK
