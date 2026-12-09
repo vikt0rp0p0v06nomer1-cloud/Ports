@@ -1819,8 +1819,30 @@ jobs:
               "    }",
               "}",
           ]
-          replacement = "\n".join(indent + ("    " + line if i > 0 else line) for i, line in enumerate(body))
+          replacement = "\n".join(indent + line for line in body)
           p = p[:start] + replacement + p[finish:]
+
+          def replace_kotlin_branch(source, marker, body_lines):
+              start = source.find(marker)
+              if start < 0:
+                  raise SystemExit("Missing Kotlin branch: " + marker)
+              line_start = source.rfind("\n", 0, start) + 1
+              indent = source[line_start:start]
+              brace = source.find("{", start)
+              depth = 0
+              finish = -1
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          finish = pos + 1
+                          break
+              if finish < 0:
+                  raise SystemExit("Unclosed Kotlin branch: " + marker)
+              replacement = marker + "\n" + "\n".join(indent + "    " + line for line in body_lines) + "\n" + indent + "}"
+              return source[:start] + replacement + source[finish:]
 
           # Release the analog only when the same captured pointer lifts.
           release_marker = "!change.pressed -> {"
