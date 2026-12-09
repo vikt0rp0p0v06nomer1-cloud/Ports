@@ -1816,25 +1816,14 @@ jobs:
           elif "sink.onStick(ended.stick, 0f, 0f)" not in p:
               raise SystemExit("Could not locate captured floating-stick release branch")
 
-          # Match PSP Collection's dynamic-stick activation zone: unused lower-left
-          # space starts the left analog; no floating right-stick is ever created.
-          old_zone = """null -> {
-                            val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
-                            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
-                            if (!floating || taken || change.position.y < gameBottom) continue
-                            Finger.OnFloatingStick(stick, change.position, Offset.Zero)
-                        }"""
-          new_zone = """null -> {
-                            if (!floating || change.position.x >= areaWidth * 0.42f ||
-                                change.position.y <= areaHeight * 0.42f ||
-                                change.position.y < gameBottom) continue
-                            val stick = PadStick.Left
-                            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
-                            if (taken) continue
-                            Finger.OnFloatingStick(stick, change.position, Offset.Zero)
-                        }"""
-          if old_zone in p:
-              p = p.replace(old_zone, new_zone, 1)
+          # The left floating stick is the only visible stick. The right half
+          # remains the invisible camera gesture zone above this handler.
+          p = p.replace(
+              "val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right",
+              "val stick = PadStick.Left",
+              1,
+          )
+          p = p.replace(old_zone, new_zone, 1)
           elif "change.position.x >= areaWidth * 0.42f" not in p:
               raise SystemExit("Could not restrict floating analog to PSP lower-left zone")
 
