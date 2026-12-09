@@ -1776,9 +1776,9 @@ jobs:
               )
           handle_marker = "fun handle(changes: List<PointerInputChange>) {"
           handle_pos = p.find(handle_marker)
-          handle_start = p.rfind("\\n", 0, handle_pos) + 1 if handle_pos >= 0 else -1
-          handle_end = p.find("fun releaseAll()", handle_pos) if handle_pos >= 0 else -1
-          release_line_start = p.rfind("\\n", 0, handle_end) + 1 if handle_end >= 0 else -1
+          release_pos = p.find("fun releaseAll()", handle_pos) if handle_pos >= 0 else -1
+          handle_start = handle_pos - 4 if handle_pos >= 4 else -1
+          release_line_start = release_pos - 4 if release_pos >= 4 else -1
           if handle_start < 0 or release_line_start < 0:
               raise SystemExit("Cannot locate TouchTracker.handle boundaries")
           new_handle = """    fun handle(changes: List<PointerInputChange>) {
