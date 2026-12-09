@@ -2137,38 +2137,43 @@ jobs:
           # another control. This uses actual on-screen control radii and includes extras.
           pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
-          old = """val moved = clamped - center
-                                        editor.move(landscape, id, moved.x / size.width, moved.y / size.height)"""
-          new = """                                        val moved = clamped - center
-                                        val target = center + moved
-                                        val movingRadius = currentLayout.controls.firstOrNull { it.id == id }?.let { control ->
-                                            when (control) {
-                                                is TouchControl.Button -> max(control.bounds.width, control.bounds.height) / 2f
-                                                is TouchControl.DPad -> control.radius
-                                                is TouchControl.Stick -> control.radius
-                                            }
-                                        } ?: extraRadius * (currentLayout.extraScales[PadExtra.entries.firstOrNull { it.id == id }] ?: 1f)
-                                        val gap = 8.dp.toPx()
-                                        val overlapsControl = currentLayout.controls.any { other ->
-                                            if (other.id == id) false else {
-                                                val otherCenter = currentLayout.centerOf(other.id)
-                                                val otherRadius = when (other) {
-                                                    is TouchControl.Button -> max(other.bounds.width, other.bounds.height) / 2f
-                                                    is TouchControl.DPad -> other.radius
-                                                    is TouchControl.Stick -> other.radius
-                                                }
-                                                otherCenter != null && (target - otherCenter).getDistance() < movingRadius + otherRadius + gap
-                                            }
-                                        }
-                                        val overlapsExtra = currentLayout.extras.any { (extra, otherCenter) ->
-                                            extra.id != id && (target - otherCenter).getDistance() < movingRadius + extraRadius * (currentLayout.extraScales[extra] ?: 1f) + gap
-                                        }
-                                        if (!overlapsControl && !overlapsExtra) {
-                                            editor.move(landscape, id, moved.x / size.width, moved.y / size.height)
-                                        }"""
-          if old not in p:
+          import re
+          pattern = re.compile(r"(?m)^([ \\t]*)val moved = clamped - center\\n\\1editor\\.move\\(landscape, id, moved\\.x / size\\.width, moved\\.y / size\\.height\\)$")
+          match = pattern.search(p)
+          if not match:
               raise SystemExit("Could not find touch editor drag update")
-          p = p.replace(old, new, 1)
+          indent = match.group(1)
+          lines = [
+              "val moved = clamped - center",
+              "val target = center + moved",
+              "val movingRadius = currentLayout.controls.firstOrNull { it.id == id }?.let { control ->",
+              "    when (control) {",
+              "        is TouchControl.Button -> max(control.bounds.width, control.bounds.height) / 2f",
+              "        is TouchControl.DPad -> control.radius",
+              "        is TouchControl.Stick -> control.radius",
+              "    }",
+              "} ?: extraRadius * (currentLayout.extraScales[PadExtra.entries.firstOrNull { it.id == id }] ?: 1f)",
+              "val gap = 8.dp.toPx()",
+              "val overlapsControl = currentLayout.controls.any { other ->",
+              "    if (other.id == id) false else {",
+              "        val otherCenter = currentLayout.centerOf(other.id)",
+              "        val otherRadius = when (other) {",
+              "            is TouchControl.Button -> max(other.bounds.width, other.bounds.height) / 2f",
+              "            is TouchControl.DPad -> other.radius",
+              "            is TouchControl.Stick -> other.radius",
+              "        }",
+              "        otherCenter != null && (target - otherCenter).getDistance() < movingRadius + otherRadius + gap",
+              "    }",
+              "}",
+              "val overlapsExtra = currentLayout.extras.any { (extra, otherCenter) ->",
+              "    extra.id != id && (target - otherCenter).getDistance() < movingRadius + extraRadius * (currentLayout.extraScales[extra] ?: 1f) + gap",
+              "}",
+              "if (!overlapsControl && !overlapsExtra) {",
+              "    editor.move(landscape, id, moved.x / size.width, moved.y / size.height)",
+              "}",
+          ]
+          new = "\\n".join(indent + line for line in lines)
+          p = pattern.sub(lambda _: new, p, count=1)
           pad.write_text(p)
           PY
       - name: Build optimized ARM64 APK
