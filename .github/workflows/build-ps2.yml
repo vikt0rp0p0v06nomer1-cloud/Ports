@@ -1681,8 +1681,8 @@ jobs:
                           break
               if finish is None:
                   raise SystemExit("Unclosed fixed right-stick expression")
-              line_start = q.rfind("\\n", 0, begin) + 1
-              line_end = q.find("\\n", finish)
+              line_start = q.rfind("\n", 0, begin) + 1
+              line_end = q.find("\n", finish)
               if line_end < 0:
                   line_end = len(q)
               if q[line_start:begin].strip() == "" and q[finish:line_end].strip() == "":
@@ -1831,10 +1831,10 @@ jobs:
           for item in needed:
               if item not in s:
                   s = s.replace("import androidx.compose.foundation.ExperimentalFoundationApi",
-                                item + "\\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
+                                item + "\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
 
-          start = s.index("    Scaffold(\\n", s.index("private fun LibraryContent("))
-          end = s.index("\\n}\\n\\n@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nprivate fun GameRow", start)
+          start = s.index("    Scaffold(\n", s.index("private fun LibraryContent("))
+          end = s.index("\n}\n\n@OptIn(ExperimentalFoundationApi::class)\n@Composable\nprivate fun GameRow", start)
           replacement = """    val context = LocalContext.current
           val detectedGames = state.games.orEmpty()
           fun isGow(game: Game): Boolean {
