@@ -1757,6 +1757,65 @@ jobs:
           pad.write_text(p)
           print(f"Removed {removed} fixed right-stick controls; split {replaced} D-pad layout(s).")
           PY
+      - name: Send captured floating-stick movement directly to PS2 core
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+
+          old_move = """                        is Finger.OnFloatingStick -> {
+                            val v = (change.position - finger.origin) / floatingRadius()
+                            val distance = v.getDistance()
+                            finger.value = if (distance > 1f) v / distance else v
+                        }"""
+          new_move = """                        is Finger.OnFloatingStick -> {
+                            // Use the captured pointer's current position on every move.
+                            // Publish straight to the core instead of waiting for a later
+                            // state-map diff/recomposition.
+                            val radius = floatingRadius().coerceAtLeast(1f)
+                            val delta = change.position - finger.origin
+                            val raw = delta / radius
+                            val distance = raw.getDistance()
+                            finger.value = if (distance > 1f) raw / distance else raw
+                            sticks[finger.stick] = finger.value
+                            sink.onStick(finger.stick, finger.value.x, finger.value.y)
+                        }"""
+          if old_move in p:
+              p = p.replace(old_move, new_move, 1)
+          elif "sink.onStick(finger.stick, finger.value.x, finger.value.y)" not in p:
+              raise SystemExit("Could not locate floating-stick movement branch")
+
+          old_up = """                !change.pressed -> {
+                    if (fingers.remove(id) != null) change.consume()
+                }"""
+          new_up = """                !change.pressed -> {
+                    val released = fingers.remove(id)
+                    if (released is Finger.OnFloatingStick) {
+                        // Release only the stick owned by this exact pointer.
+                        sticks[released.stick] = Offset.Zero
+                        sink.onStick(released.stick, 0f, 0f)
+                    }
+                    if (released != null) change.consume()
+                }"""
+          if old_up in p:
+              p = p.replace(old_up, new_up, 1)
+          elif "sink.onStick(released.stick, 0f, 0f)" not in p:
+              raise SystemExit("Could not locate floating-stick pointer release branch")
+
+          p = p.replace(
+              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * 0.77f",
+              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * FLOATING_RADIUS_UNITS",
+              1,
+          )
+          if "sink.onStick(finger.stick, finger.value.x, finger.value.y)" not in p:
+              raise SystemExit("Floating analog movement is not sent to the emulator")
+          if "sink.onStick(released.stick, 0f, 0f)" not in p:
+              raise SystemExit("Floating analog release is not sent to the emulator")
+          pad.write_text(p)
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: |
