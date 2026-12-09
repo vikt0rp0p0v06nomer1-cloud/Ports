@@ -1847,7 +1847,7 @@ jobs:
               publish()
           }
           """
-          p = p[:handle_start] + new_handle + "\\n" + p[release_line_start:]
+          p = p[:handle_start] + new_handle + "\n" + p[release_line_start:]
 
           # Use the same 43dp full-tilt radius as PSP Collection's radius(0).
           p = p.replace(
