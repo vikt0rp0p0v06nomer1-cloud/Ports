@@ -2017,6 +2017,47 @@ jobs:
           s = s[:start] + replacement + s[end:]
           file.write_text(s)
           PY
+      - name: Replace in-game settings shortcut with PSP-style touch control editor
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          source = path.read_text()
+
+          old_button = 'TextButton(onClick = { menuOpen = false; gowSettingsOpen = true }) { Text("НАСТРОЙКИ") }'
+          new_button = 'TextButton(onClick = ::openGowPadEditor) { Text("УПРАВЛЕНИЕ") }'
+          if old_button not in source:
+              raise SystemExit("Could not find the in-game settings shortcut to replace")
+          source = source.replace(old_button, new_button, 1)
+
+          helper_anchor = "    private fun closeMenu() {"
+          helper = """    private fun openGowPadEditor() {
+                  // Pause gameplay while the player drags or resizes the touch controls.
+                  menuOpen = false
+                  gowSettingsOpen = false
+                  if (core.vmState.value == VmState.Running) {
+                      core.pause()
+                      pausedByMenu = true
+                  }
+                  gamepad.releaseAll()
+                  touchPadVisible = true
+                  padEditor = PadEditor(padEdits)
+              }
+
+          """
+          if helper_anchor not in source:
+              raise SystemExit("Could not find the in-game menu helper insertion point")
+          if "private fun openGowPadEditor()" not in source:
+              source = source.replace(helper_anchor, helper + helper_anchor, 1)
+
+          if "TextButton(onClick = ::openGowPadEditor) { Text(\"УПРАВЛЕНИЕ\") }" not in source:
+              raise SystemExit("Control editor shortcut was not installed")
+          if "padEditor?.let { PadEditorBar(it, serial != null, ::closePadEditor)" not in source:
+              raise SystemExit("The native drag/resize editor UI is unavailable")
+          path.write_text(source)
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: |
