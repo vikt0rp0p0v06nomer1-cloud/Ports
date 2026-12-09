@@ -1788,16 +1788,25 @@ jobs:
           elif "sink.onStick(finger.stick, finger.value.x, finger.value.y)" not in p:
               raise SystemExit("Could not locate floating-stick movement branch")
 
-          release_anchor = "if (ended is Finger.RightZone && !ended.moved) {"
-          if "sink.onStick(ended.stick, 0f, 0f)" not in p:
-              if release_anchor not in p:
-                  raise SystemExit("Could not locate captured floating-stick release branch")
-              release_code = """if (ended is Finger.OnFloatingStick) {
-                                  sticks[ended.stick] = Offset.Zero
-                                  sink.onStick(ended.stick, 0f, 0f)
-                              }
-                              if (ended is Finger.RightZone && !ended.moved) {"""
-              p = p.replace(release_anchor, release_code, 1)
+          release_match = re.search(
+              r"(?m)^([ \t]*)!change\.pressed -> \{\s*if \(fingers\.remove\(id\) != null\) change\.consume\(\)\s*\}",
+              p,
+          )
+          if release_match:
+              indent = release_match.group(1)
+              new_release = (
+                  indent + "!change.pressed -> {\n" +
+                  indent + "    val ended = fingers.remove(id)\n" +
+                  indent + "    if (ended is Finger.OnFloatingStick) {\n" +
+                  indent + "        sticks[ended.stick] = Offset.Zero\n" +
+                  indent + "        sink.onStick(ended.stick, 0f, 0f)\n" +
+                  indent + "    }\n" +
+                  indent + "    if (ended != null) change.consume()\n" +
+                  indent + "}"
+              )
+              p = p[:release_match.start()] + new_release + p[release_match.end():]
+          elif "sink.onStick(ended.stick, 0f, 0f)" not in p:
+              raise SystemExit("Could not locate captured floating-stick release branch")
 
           # Never create a hidden right floating stick; right-side drag remains the camera zone.
           p = p.replace(
