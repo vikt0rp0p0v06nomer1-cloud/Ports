@@ -2172,7 +2172,7 @@ jobs:
               "    editor.move(landscape, id, moved.x / size.width, moved.y / size.height)",
               "}",
           ]
-          new = "\\n".join(indent + line for line in lines)
+          new = "\n".join(indent + line for line in lines)
           p = pattern.sub(lambda _: new, p, count=1)
           pad.write_text(p)
           PY
