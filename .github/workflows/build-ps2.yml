@@ -1789,21 +1789,32 @@ jobs:
               raise SystemExit("Could not locate floating-stick movement branch")
 
           old_up = """                !change.pressed -> {
-                    if (fingers.remove(id) != null) change.consume()
+                    val ended = fingers.remove(id)
+                    if (ended is Finger.RightZone && !ended.moved) {
+                        sink.onButton(PadButton.Circle, true)
+                        sink.onButton(PadButton.Circle, false)
+                        onPress()
+                    }
+                    if (ended != null) change.consume()
                 }"""
           new_up = """                !change.pressed -> {
-                    val released = fingers.remove(id)
-                    if (released is Finger.OnFloatingStick) {
-                        // Release only the stick owned by this exact pointer.
-                        sticks[released.stick] = Offset.Zero
-                        sink.onStick(released.stick, 0f, 0f)
+                    val ended = fingers.remove(id)
+                    if (ended is Finger.OnFloatingStick) {
+                        // Release the left analog only when its captured pointer lifts.
+                        sticks[ended.stick] = Offset.Zero
+                        sink.onStick(ended.stick, 0f, 0f)
                     }
-                    if (released != null) change.consume()
+                    if (ended is Finger.RightZone && !ended.moved) {
+                        sink.onButton(PadButton.Circle, true)
+                        sink.onButton(PadButton.Circle, false)
+                        onPress()
+                    }
+                    if (ended != null) change.consume()
                 }"""
           if old_up in p:
               p = p.replace(old_up, new_up, 1)
-          elif "sink.onStick(released.stick, 0f, 0f)" not in p:
-              raise SystemExit("Could not locate floating-stick pointer release branch")
+          elif "sink.onStick(ended.stick, 0f, 0f)" not in p:
+              raise SystemExit("Could not locate captured floating-stick release branch")
 
           p = p.replace(
               "fun floatingRadius(): Float = (layout?.unit ?: 0f) * 0.77f",
