@@ -361,11 +361,46 @@ class MainActivity : Activity() {
         launcherTapLoaded = false
         super.onDestroy()
     }
+    // Decode artwork close to display size to reduce RAM use and garbage collection.
+    private fun decodeLauncherBitmap(file: java.io.File): android.graphics.Bitmap? {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val targetW = (resources.displayMetrics.widthPixels * 1.35f).toInt().coerceAtLeast(1)
+        val targetH = (resources.displayMetrics.heightPixels * 1.35f).toInt().coerceAtLeast(1)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= targetW &&
+               bounds.outHeight / (sample * 2) >= targetH) sample *= 2
+        return android.graphics.BitmapFactory.decodeFile(file.absolutePath,
+            android.graphics.BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                inDither = true
+            })
+    }
+
+    private fun launchPs2Collection() {
+        val targetPackage = "com.gow.ps2mobilecollection"
+        val launchIntent = try { packageManager.getLaunchIntentForPackage(targetPackage) }
+            catch (_: Exception) { null }
+        if (launchIntent == null) {
+            android.widget.Toast.makeText(this,
+                "God of War PS2 Collection не установлена", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(this,
+                "Не удалось открыть God of War PS2 Collection", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun artworkView(assetName: String): View {
         return try {
             val bitmap = artworkCache[assetName] ?: run {
                 val imageFile = java.io.File(ensureArtAssets(), assetName)
-                val decoded = android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath)
+                val decoded = decodeLauncherBitmap(imageFile)
                     ?: throw IllegalStateException("Missing launcher artwork: $assetName")
                 artworkCache[assetName] = decoded
                 decoded
@@ -393,9 +428,7 @@ class MainActivity : Activity() {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(20), dp(10), dp(20), dp(10))
             background = try {
-                val image = android.graphics.BitmapFactory.decodeFile(
-                    java.io.File(ensureArtAssets(), "gow_menu_background.webp").absolutePath
-                ) ?: throw IllegalStateException("Invalid in-game background screenshot")
+                val image = decodeLauncherBitmap(java.io.File(ensureArtAssets(), "gow_menu_background.webp")) ?: throw IllegalStateException("Invalid in-game background screenshot")
                 android.graphics.drawable.BitmapDrawable(resources, image).apply {
                     gravity = android.view.Gravity.FILL
                     colorFilter = android.graphics.PorterDuffColorFilter(
@@ -507,11 +540,62 @@ class MainActivity : Activity() {
             card.setOnClickListener{showGameDetails(key, label, uri, ok)}
         }
         addGame("chains","CHAINS OF OLYMPUS");addGame("ghost","GHOST OF SPARTA")
-        val soon=android.widget.LinearLayout(this).apply{orientation=android.widget.LinearLayout.VERTICAL;gravity=android.view.Gravity.CENTER;setPadding(dp(13),dp(12),dp(13),dp(12));background=bg(false);alpha=.48f}
-        row.addView(soon,android.widget.LinearLayout.LayoutParams(dp(248),-1))
-        soon.addView(android.widget.TextView(this).apply{text="GOD OF WAR";gravity=android.view.Gravity.CENTER;textSize=25f;setTextColor(0xff989ea1.toInt());typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD)},android.widget.LinearLayout.LayoutParams(-1,0,1f))
-        soon.addView(android.widget.TextView(this).apply{text="COMING SOON";gravity=android.view.Gravity.CENTER;textSize=12f;letterSpacing=.2f;setTextColor(0xffc0c5c7.toInt())},android.widget.LinearLayout.LayoutParams(-1,dp(30)))
-        soon.addView(android.widget.TextView(this).apply{text="GOD OF WAR PS2 COLLECTION";gravity=android.view.Gravity.CENTER;textSize=9f;setTextColor(0xff999fa2.toInt())},android.widget.LinearLayout.LayoutParams(-1,dp(22)))
+        // Direct launch tile for the separately installed PS2 Collection.
+        val ps2Card=android.widget.LinearLayout(this).apply {
+            orientation=android.widget.LinearLayout.VERTICAL
+            setPadding(dp(9),dp(9),dp(9),dp(9))
+            background=android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff292b2d.toInt(),0xff111315.toInt())
+            ).apply { cornerRadius=dp(3).toFloat(); setStroke(dp(1),0xff8e7770.toInt()) }
+            isFocusable=true
+            isClickable=true
+            elevation=dp(5).toFloat()
+            setOnFocusChangeListener { view, focused ->
+                view.animate().scaleX(if(focused)1.025f else 1f)
+                    .scaleY(if(focused)1.025f else 1f).setDuration(140).start()
+            }
+        }
+        row.addView(ps2Card,android.widget.LinearLayout.LayoutParams(dp(248),-1).apply{rightMargin=dp(12)})
+        val ps2Art=android.widget.FrameLayout(this).apply {
+            clipToOutline=true
+            background=android.graphics.drawable.GradientDrawable().apply{cornerRadius=dp(2).toFloat()}
+        }
+        ps2Card.addView(ps2Art,android.widget.LinearLayout.LayoutParams(-1,0,1f))
+        ps2Art.addView(artworkView("gow_menu_background.webp"),android.widget.FrameLayout.LayoutParams(-1,-1))
+        ps2Art.addView(android.view.View(this).apply {
+            background=android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x22101010,0x55101010,0xf008090a.toInt())
+            )
+        },android.widget.FrameLayout.LayoutParams(-1,-1))
+        ps2Art.addView(android.widget.TextView(this).apply {
+            text="GOD OF WAR"
+            gravity=android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(dp(8),0,dp(8),dp(13))
+            textSize=21f;letterSpacing=.035f
+            setTextColor(0xfff3eeee.toInt())
+            typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD)
+            setShadowLayer(dp(4).toFloat(),0f,dp(2).toFloat(),android.graphics.Color.BLACK)
+        },android.widget.FrameLayout.LayoutParams(-1,-1))
+        ps2Card.addView(android.widget.TextView(this).apply {
+            text="PS2 COLLECTION";textSize=10f;letterSpacing=.12f
+            setTextColor(0xffd6dadd.toInt());setPadding(0,dp(9),0,dp(6))
+        })
+        ps2Card.addView(android.widget.TextView(this).apply {
+            text="ОТКРЫТЬ УСТАНОВЛЕННУЮ PS2 COLLECTION"
+            textSize=9f;minHeight=dp(34);setTextColor(0xffb8c8b7.toInt())
+        })
+        val ps2Launch=android.widget.Button(this).apply {
+            text="ЗАПУСТИТЬ PS2 COLLECTION";isAllCaps=false;textSize=11f
+            setTextColor(0xfff1f3f4.toInt())
+            background=android.graphics.drawable.GradientDrawable().apply{
+                setColor(0xff30373b.toInt());setStroke(dp(1),0xff9b7770.toInt());cornerRadius=dp(2).toFloat()
+            }
+        }
+        ps2Card.addView(ps2Launch,android.widget.LinearLayout.LayoutParams(-1,dp(42)))
+        ps2Launch.setOnClickListener { playLauncherTap(); launchPs2Collection() }
+        ps2Card.setOnClickListener { playLauncherTap(); launchPs2Collection() }
         root.addView(android.widget.TextView(this).apply{text="GOD OF WAR PSP COLLECTION  •  OFFLINE GAME LIBRARY";setTextColor(0xff7f898e.toInt());textSize=9f;letterSpacing=.12f;gravity=android.view.Gravity.CENTER_VERTICAL},android.widget.LinearLayout.LayoutParams(-1,dp(28)))
         setContentView(root)
     }
