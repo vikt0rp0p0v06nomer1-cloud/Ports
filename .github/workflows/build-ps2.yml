@@ -1766,107 +1766,93 @@ jobs:
           pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
 
-          # Rebuild the captured-pointer move dispatch as one complete when block.
-          # This avoids fragile text matching against upstream formatting changes.
+          # Keep the PSP Collection pointer-capture model, but route each held
+          # pointer directly to the PS2 pad sink.
           if "class RightZone" not in p:
               p = p.replace(
                   "class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger",
                   "class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n        class RightZone(val origin: Offset, var value: Offset, var moved: Boolean = false) : Finger",
                   1,
               )
-          marker = "when (val finger = fingers[id] ?: continue) {"
-          start = p.find(marker)
-          if start < 0:
-              raise SystemExit("Cannot find captured-pointer move dispatch")
-          brace = p.find("{", start)
-          depth = 0
-          finish = -1
-          for pos in range(brace, len(p)):
-              if p[pos] == "{":
-                  depth += 1
-              elif p[pos] == "}":
-                  depth -= 1
-                  if depth == 0:
-                      finish = pos + 1
-                      break
-          if finish < 0:
-              raise SystemExit("Cannot close captured-pointer move dispatch")
-          line_start = p.rfind("\n", 0, start) + 1
-          indent = p[line_start:start]
-          body = [
-              "when (val finger = fingers[id] ?: continue) {",
-              "    is Finger.OnButton -> finger.button = controls",
-              "        .filterIsInstance<TouchControl.Button>()",
-              "        .firstOrNull { it.contains(change.position) }?.button",
-              "    is Finger.OnDPad -> finger.directions = dpadDirections(finger.dpad, change.position)",
-              "    is Finger.OnStick -> finger.value = stickValue(finger.stick, change.position)",
-              "    is Finger.OnFloatingStick -> {",
-              "        // PSP Collection dynamic-origin analog: independent X/Y clamp.",
-              "        val radius = floatingRadius().coerceAtLeast(1f)",
-              "        val dx = ((change.position.x - finger.origin.x) / radius).coerceIn(-1f, 1f)",
-              "        val dy = ((change.position.y - finger.origin.y) / radius).coerceIn(-1f, 1f)",
-              "        finger.value = Offset(dx, dy)",
-              "        sticks[finger.stick] = finger.value",
-              "        sink.onStick(finger.stick, finger.value.x, finger.value.y)",
-              "    }",
-              "    is Finger.RightZone -> {",
-              "        val delta = change.position - finger.origin",
-              "        if (delta.getDistance() > (layout?.unit ?: 0f) * 0.16f) finger.moved = true",
-              "        val radius = ((layout?.unit ?: 0f) * 1.15f).coerceAtLeast(1f)",
-              "        val v = delta / radius",
-              "        val distance = v.getDistance()",
-              "        finger.value = if (distance > 1f) v / distance else v",
-              "    }",
-              "}",
-          ]
-          replacement = "\n".join(indent + line for line in body)
-          p = p[:start] + replacement + p[finish:]
+          handle_start = p.find("    fun handle(changes: List<PointerInputChange>) {")
+          handle_end = p.find("    fun releaseAll()", handle_start)
+          if handle_start < 0 or handle_end < 0:
+              raise SystemExit("Cannot locate TouchTracker.handle boundaries")
+          new_handle = """    fun handle(changes: List<PointerInputChange>) {
+              val controls = layout?.controls ?: return
+              for (change in changes) {
+                  val id = change.id
+                  when {
+                      change.changedToDown() -> {
+                          val hit = hitTest(controls, change.position)
+                          // Keep PSP Collection's invisible right-side camera gesture zone.
+                          if (hit == null && change.position.x >= areaWidth * 0.52f) {
+                              fingers[id] = Finger.RightZone(change.position, Offset.Zero)
+                              change.consume()
+                              continue
+                          }
+                          fingers[id] = when (hit) {
+                              is TouchControl.Button -> Finger.OnButton(hit.button)
+                              is TouchControl.DPad -> Finger.OnDPad(hit, dpadDirections(hit, change.position))
+                              is TouchControl.Stick -> Finger.OnStick(hit, stickValue(hit, change.position))
+                              null -> {
+                                  val stick = PadStick.Left
+                                  val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
+                                  if (!floating || taken || change.position.y < gameBottom) continue
+                                  Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+                              }
+                          }
+                          change.consume()
+                      }
+                      !change.pressed -> {
+                          val ended = fingers.remove(id)
+                          if (ended is Finger.OnFloatingStick) {
+                              sticks[ended.stick] = Offset.Zero
+                              sink.onStick(ended.stick, 0f, 0f)
+                          }
+                          if (ended != null) change.consume()
+                      }
+                      else -> {
+                          when (val finger = fingers[id] ?: continue) {
+                              is Finger.OnButton -> finger.button = controls
+                                  .filterIsInstance<TouchControl.Button>()
+                                  .firstOrNull { it.contains(change.position) }?.button
+                              is Finger.OnDPad -> finger.directions = dpadDirections(finger.dpad, change.position)
+                              is Finger.OnStick -> finger.value = stickValue(finger.stick, change.position)
+                              is Finger.OnFloatingStick -> {
+                                  // Same dynamic origin and independent axis clamp as PSP Collection.
+                                  val radius = floatingRadius().coerceAtLeast(1f)
+                                  val dx = ((change.position.x - finger.origin.x) / radius).coerceIn(-1f, 1f)
+                                  val dy = ((change.position.y - finger.origin.y) / radius).coerceIn(-1f, 1f)
+                                  finger.value = Offset(dx, dy)
+                                  sticks[finger.stick] = finger.value
+                                  sink.onStick(finger.stick, finger.value.x, finger.value.y)
+                              }
+                              is Finger.RightZone -> {
+                                  val delta = change.position - finger.origin
+                                  if (delta.getDistance() > (layout?.unit ?: 0f) * 0.16f) finger.moved = true
+                                  val radius = ((layout?.unit ?: 0f) * 1.15f).coerceAtLeast(1f)
+                                  val v = delta / radius
+                                  val distance = v.getDistance()
+                                  finger.value = if (distance > 1f) v / distance else v
+                              }
+                          }
+                          change.consume()
+                      }
+                  }
+              }
+              publish()
+          }
 
-          def replace_kotlin_branch(source, marker, body_lines):
-              start = source.find(marker)
-              if start < 0:
-                  raise SystemExit("Missing Kotlin branch: " + marker)
-              line_start = source.rfind("\n", 0, start) + 1
-              indent = source[line_start:start]
-              brace = source.find("{", start)
-              depth = 0
-              finish = -1
-              for pos in range(brace, len(source)):
-                  if source[pos] == "{":
-                      depth += 1
-                  elif source[pos] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          finish = pos + 1
-                          break
-              if finish < 0:
-                  raise SystemExit("Unclosed Kotlin branch: " + marker)
-              replacement = marker + "\n" + "\n".join(indent + "    " + line for line in body_lines) + "\n" + indent + "}"
-              return source[:start] + replacement + source[finish:]
-
-          # Release the analog only when the same captured pointer lifts.
-          release_marker = "!change.pressed -> {"
-          p = replace_kotlin_branch(
-              p,
-              release_marker,
-              [
-                  "val ended = fingers.remove(id)",
-                  "if (ended is Finger.OnFloatingStick) {",
-                  "    sticks[ended.stick] = Offset.Zero",
-                  "    sink.onStick(ended.stick, 0f, 0f)",
-                  "}",
-                  "if (ended != null) change.consume()",
-              ],
-          )
-          # Never create a hidden right floating stick; right-side drag remains the camera zone.
+          # Use the same 43dp full-tilt radius as PSP Collection's radius(0).
           p = p.replace(
-              "val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right",
-              "val stick = PadStick.Left",
+              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * FLOATING_RADIUS_UNITS",
+              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * 0.77f",
               1,
           )
-          if "sink.onStick(finger.stick, finger.value.x, finger.value.y)" not in p:
+          if "sink.onStick(finger.stick, finger.value.x, finger.value.y)" not in new_handle:
               raise SystemExit("Floating analog movement is not sent to the emulator")
-          if "sink.onStick(ended.stick, 0f, 0f)" not in p:
+          if "sink.onStick(ended.stick, 0f, 0f)" not in new_handle:
               raise SystemExit("Floating analog release is not sent to the emulator")
           pad.write_text(p)
           PY
