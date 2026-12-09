@@ -1766,44 +1766,67 @@ jobs:
           pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
 
-          def replace_kotlin_branch(source, marker, body_lines):
-              start = source.find(marker)
-              if start < 0:
-                  raise SystemExit("Missing Kotlin branch: " + marker)
-              line_start = source.rfind("\n", 0, start) + 1
-              indent = source[line_start:start]
-              brace = source.find("{", start)
-              depth = 0
-              finish = -1
-              for pos in range(brace, len(source)):
-                  if source[pos] == "{":
-                      depth += 1
-                  elif source[pos] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          finish = pos + 1
-                          break
-              if finish < 0:
-                  raise SystemExit("Unclosed Kotlin branch: " + marker)
-              replacement = marker + "\n" + "\n".join(indent + "    " + line for line in body_lines) + "\n" + indent + "}"
-              return source[:start] + replacement + source[finish:]
+          # Rebuild the captured-pointer move dispatch as one complete when block.
+          # This avoids fragile text matching against upstream formatting changes.
+          if "class RightZone" not in p:
+              p = p.replace(
+                  "class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger",
+                  "class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n        class RightZone(val origin: Offset, var value: Offset, var moved: Boolean = false) : Finger",
+                  1,
+              )
+          marker = "when (val finger = fingers[id] ?: continue) {"
+          start = p.find(marker)
+          if start < 0:
+              raise SystemExit("Cannot find captured-pointer move dispatch")
+          brace = p.find("{", start)
+          depth = 0
+          finish = -1
+          for pos in range(brace, len(p)):
+              if p[pos] == "{":
+                  depth += 1
+              elif p[pos] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      finish = pos + 1
+                      break
+          if finish < 0:
+              raise SystemExit("Cannot close captured-pointer move dispatch")
+          line_start = p.rfind("\n", 0, start) + 1
+          indent = p[line_start:start]
+          body = [
+              "when (val finger = fingers[id] ?: continue) {",
+              "    is Finger.OnButton -> finger.button = controls",
+              "        .filterIsInstance<TouchControl.Button>()",
+              "        .firstOrNull { it.contains(change.position) }?.button",
+              "    is Finger.OnDPad -> finger.directions = dpadDirections(finger.dpad, change.position)",
+              "    is Finger.OnStick -> finger.value = stickValue(finger.stick, change.position)",
+              "    is Finger.OnFloatingStick -> {",
+              "        // PSP Collection dynamic-origin analog: independent X/Y clamp.",
+              "        val radius = floatingRadius().coerceAtLeast(1f)",
+              "        val dx = ((change.position.x - finger.origin.x) / radius).coerceIn(-1f, 1f)",
+              "        val dy = ((change.position.y - finger.origin.y) / radius).coerceIn(-1f, 1f)",
+              "        finger.value = Offset(dx, dy)",
+              "        sticks[finger.stick] = finger.value",
+              "        sink.onStick(finger.stick, finger.value.x, finger.value.y)",
+              "    }",
+              "    is Finger.RightZone -> {",
+              "        val delta = change.position - finger.origin",
+              "        if (delta.getDistance() > (layout?.unit ?: 0f) * 0.16f) finger.moved = true",
+              "        val radius = ((layout?.unit ?: 0f) * 1.15f).coerceAtLeast(1f)",
+              "        val v = delta / radius",
+              "        val distance = v.getDistance()",
+              "        finger.value = if (distance > 1f) v / distance else v",
+              "    }",
+              "}",
+          ]
+          replacement = "\n".join(indent + ("    " + line if i > 0 else line) for i, line in enumerate(body))
+          p = p[:start] + replacement + p[finish:]
 
+          # Release the analog only when the same captured pointer lifts.
+          release_marker = "!change.pressed -> {"
           p = replace_kotlin_branch(
               p,
-              "is Finger.OnFloatingStick -> {",
-              [
-                  "// PSP Collection dynamic-origin analog: independent X/Y clamp.",
-                  "val radius = floatingRadius().coerceAtLeast(1f)",
-                  "val dx = ((change.position.x - finger.origin.x) / radius).coerceIn(-1f, 1f)",
-                  "val dy = ((change.position.y - finger.origin.y) / radius).coerceIn(-1f, 1f)",
-                  "finger.value = Offset(dx, dy)",
-                  "sticks[finger.stick] = finger.value",
-                  "sink.onStick(finger.stick, finger.value.x, finger.value.y)",
-              ],
-          )
-          p = replace_kotlin_branch(
-              p,
-              "!change.pressed -> {",
+              release_marker,
               [
                   "val ended = fingers.remove(id)",
                   "if (ended is Finger.OnFloatingStick) {",
@@ -1813,7 +1836,6 @@ jobs:
                   "if (ended != null) change.consume()",
               ],
           )
-
           # Never create a hidden right floating stick; right-side drag remains the camera zone.
           p = p.replace(
               "val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right",
