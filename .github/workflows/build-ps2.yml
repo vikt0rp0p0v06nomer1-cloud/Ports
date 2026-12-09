@@ -2145,7 +2145,7 @@ jobs:
           indent = match.group(1)
           lines = [
               "val moved = clamped - center",
-              "val target = center + moved",
+              "val proposedCenter = center + moved",
               "val movingRadius = currentLayout.controls.firstOrNull { it.id == id }?.let { control ->",
               "    when (control) {",
               "        is TouchControl.Button -> max(control.bounds.width, control.bounds.height) / 2f",
@@ -2162,11 +2162,11 @@ jobs:
               "            is TouchControl.DPad -> other.radius",
               "            is TouchControl.Stick -> other.radius",
               "        }",
-              "        otherCenter != null && (target - otherCenter).getDistance() < movingRadius + otherRadius + gap",
+              "        otherCenter != null && (proposedCenter - otherCenter).getDistance() < movingRadius + otherRadius + gap",
               "    }",
               "}",
               "val overlapsExtra = currentLayout.extras.any { (extra, otherCenter) ->",
-              "    extra.id != id && (target - otherCenter).getDistance() < movingRadius + extraRadius * (currentLayout.extraScales[extra] ?: 1f) + gap",
+              "    extra.id != id && (proposedCenter - otherCenter).getDistance() < movingRadius + extraRadius * (currentLayout.extraScales[extra] ?: 1f) + gap",
               "}",
               "if (!overlapsControl && !overlapsExtra) {",
               "    editor.move(landscape, id, moved.x / size.width, moved.y / size.height)",
