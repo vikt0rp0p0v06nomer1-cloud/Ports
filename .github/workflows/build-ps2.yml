@@ -2137,7 +2137,7 @@ jobs:
           # another control. This uses actual on-screen control radii and includes extras.
           pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
-          old = """                                        val moved = clamped - center
+          old = """val moved = clamped - center
                                         editor.move(landscape, id, moved.x / size.width, moved.y / size.height)"""
           new = """                                        val moved = clamped - center
                                         val target = center + moved
