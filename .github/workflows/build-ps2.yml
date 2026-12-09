@@ -1878,18 +1878,14 @@ jobs:
                       }.padding(horizontal = 8.dp), color = Color(0xFFD9DFE2), style = MaterialTheme.typography.headlineSmall)
                   }
                   Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                      listOf("ГЛАВНАЯ", "НАСТРОЙКИ", "СООБЩЕСТВО").forEachIndexed { index, label ->
-                          val action = when (index) {
-                              1 -> onOpenSettings
-                              2 -> ({ runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://t.me/portistarihigr"))) } })
-                              else -> ({})
-                          }
-                          Text(label, Modifier.clickable { action() }.background(
-                              if (index == 0) Color(0xFF33201E) else Color.Transparent, RoundedCornerShape(2.dp)
-                          ).padding(horizontal = 13.dp, vertical = 9.dp),
-                              color = if (index == 0) Color(0xFFFFC2A0) else Color(0xFF9DA5A9),
-                              style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                      }
+                      Text("ГЛАВНАЯ", Modifier.background(Color(0xFF33201E), RoundedCornerShape(2.dp)).padding(horizontal = 13.dp, vertical = 9.dp),
+                          color = Color(0xFFFFC2A0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                      Text("НАСТРОЙКИ", Modifier.clickable { onOpenSettings() }.padding(horizontal = 13.dp, vertical = 9.dp),
+                          color = Color(0xFF9DA5A9), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                      Text("СООБЩЕСТВО", Modifier.clickable {
+                          runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://t.me/portistarihigr"))) }
+                      }.padding(horizontal = 13.dp, vertical = 9.dp),
+                          color = Color(0xFF9DA5A9), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                   }
                   Text("HQ  /  THE GODS WILL FALL", color = Color(0xFFC45A50),
                       style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
