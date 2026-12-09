@@ -2013,6 +2013,8 @@ jobs:
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: |
+          echo '--- TouchPad.kt lines 450-490 before Kotlin compile ---'
+          nl -ba app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt | sed -n '450,490p'
           echo '--- TouchPad.kt lines 550-575 before Kotlin compile ---'
           nl -ba app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt | sed -n '550,575p'
           ./gradlew --build-cache --parallel --configure-on-demand --max-workers=2 --stacktrace :app:assembleDebug
