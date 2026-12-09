@@ -366,8 +366,10 @@ class MainActivity : Activity() {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val targetW = (resources.displayMetrics.widthPixels * 1.35f).toInt().coerceAtLeast(1)
-        val targetH = (resources.displayMetrics.heightPixels * 1.35f).toInt().coerceAtLeast(1)
+        // Launcher cards are far smaller than the source artwork; cap decoded
+        // dimensions so 1080p/4K source files do not occupy excessive heap memory.
+        val targetW = (resources.displayMetrics.widthPixels * 1.35f).toInt().coerceIn(1, 960)
+        val targetH = (resources.displayMetrics.heightPixels * 1.35f).toInt().coerceIn(1, 540)
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= targetW &&
                bounds.outHeight / (sample * 2) >= targetH) sample *= 2
