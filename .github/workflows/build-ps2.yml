@@ -2138,7 +2138,7 @@ jobs:
           pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
           import re
-          pattern = re.compile(r"(?m)^([ \\t]*)val moved = clamped - center\\n\\1editor\\.move\\(landscape, id, moved\\.x / size\\.width, moved\\.y / size\\.height\\)$")
+          pattern = re.compile(r"(?m)^([ \t]*)val moved = clamped - center\n\1editor\.move\(landscape, id, moved\.x / size\.width, moved\.y / size\.height\)$")
           match = pattern.search(p)
           if not match:
               raise SystemExit("Could not find touch editor drag update")
