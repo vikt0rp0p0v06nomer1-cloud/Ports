@@ -1772,14 +1772,12 @@ jobs:
                             finger.value = if (distance > 1f) v / distance else v
                         }"""
           new_move = """                        is Finger.OnFloatingStick -> {
-                            // Use the captured pointer's current position on every move.
-                            // Publish straight to the core instead of waiting for a later
-                            // state-map diff/recomposition.
+                            // Match PSP Collection: independent X/Y clamp around the
+                            // captured finger-down point, with a 43dp full-tilt radius.
                             val radius = floatingRadius().coerceAtLeast(1f)
-                            val delta = change.position - finger.origin
-                            val raw = delta / radius
-                            val distance = raw.getDistance()
-                            finger.value = if (distance > 1f) raw / distance else raw
+                            val dx = ((change.position.x - finger.origin.x) / radius).coerceIn(-1f, 1f)
+                            val dy = ((change.position.y - finger.origin.y) / radius).coerceIn(-1f, 1f)
+                            finger.value = Offset(dx, dy)
                             sticks[finger.stick] = finger.value
                             sink.onStick(finger.stick, finger.value.x, finger.value.y)
                         }"""
@@ -1816,14 +1814,36 @@ jobs:
           elif "sink.onStick(ended.stick, 0f, 0f)" not in p:
               raise SystemExit("Could not locate captured floating-stick release branch")
 
+          # Match PSP Collection's dynamic-stick activation zone: unused lower-left
+          # space starts the left analog; no floating right-stick is ever created.
+          old_zone = """                        null -> {
+                            val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
+                            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
+                            if (!floating || taken || change.position.y < gameBottom) continue
+                            Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+                        }"""
+          new_zone = """                        null -> {
+                            if (!floating || change.position.x >= areaWidth * 0.42f ||
+                                change.position.y <= areaHeight * 0.42f ||
+                                change.position.y < gameBottom) continue
+                            val stick = PadStick.Left
+                            val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
+                            if (taken) continue
+                            Finger.OnFloatingStick(stick, change.position, Offset.Zero)
+                        }"""
+          if old_zone in p:
+              p = p.replace(old_zone, new_zone, 1)
+          elif "change.position.x >= areaWidth * 0.42f" not in p:
+              raise SystemExit("Could not restrict floating analog to PSP lower-left zone")
+
           p = p.replace(
-              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * 0.77f",
               "fun floatingRadius(): Float = (layout?.unit ?: 0f) * FLOATING_RADIUS_UNITS",
+              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * 0.77f",
               1,
           )
           if "sink.onStick(finger.stick, finger.value.x, finger.value.y)" not in p:
               raise SystemExit("Floating analog movement is not sent to the emulator")
-          if "sink.onStick(released.stick, 0f, 0f)" not in p:
+          if "sink.onStick(ended.stick, 0f, 0f)" not in p:
               raise SystemExit("Floating analog release is not sent to the emulator")
           pad.write_text(p)
           PY
