@@ -2077,7 +2077,7 @@ jobs:
           ]
           for item in imports:
               if item not in q:
-                  q = q.replace("import androidx.compose.ui.platform.LocalContext", item + "\\nimport androidx.compose.ui.platform.LocalContext", 1)
+                  q = q.replace("import androidx.compose.ui.platform.LocalContext", item + "\nimport androidx.compose.ui.platform.LocalContext", 1)
           anchor = "    val context = LocalContext.current"
           if anchor not in q:
               raise SystemExit("LibraryScreen context anchor missing")
@@ -2126,7 +2126,7 @@ jobs:
           # Add a small opt-out switch near the collection footer, where it remains discoverable.
           q = q.replace(
               'Text("PLAYSTATION 2 • ARM64",',
-              'Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("ИНТРО ПЕРЕД ЗАПУСКОМ", modifier = Modifier.weight(1f)); Switch(checked = introEnabled, onCheckedChange = { introEnabled = it }) }\\n                      Text("PLAYSTATION 2 • ARM64",',
+              'Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("ИНТРО ПЕРЕД ЗАПУСКОМ", modifier = Modifier.weight(1f)); Switch(checked = introEnabled, onCheckedChange = { introEnabled = it }) }\n                      Text("PLAYSTATION 2 • ARM64",',
               1,
           )
           if "setVideoPath(\"file:///android_asset/intro.mp4\")" not in q:
