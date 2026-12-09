@@ -1768,20 +1768,20 @@ jobs:
 
           import re
           move_match = re.search(
-              r"(?m)^([ \\t]*)is Finger\\.OnFloatingStick -> \\{\\s*val v = \\(change\\.position - finger\\.origin\\) / floatingRadius\\(\\)\\s*val distance = v\\.getDistance\\(\\)\\s*finger\\.value = if \\(distance > 1f\\) v / distance else v\\s*\\}",
+              r"(?m)^([ \t]*)is Finger\.OnFloatingStick -> \{\s*val v = \(change\.position - finger\.origin\) / floatingRadius\(\)\s*val distance = v\.getDistance\(\)\s*finger\.value = if \(distance > 1f\) v / distance else v\s*\}",
               p,
           )
           if move_match:
               indent = move_match.group(1)
               new_move = (
-                  indent + "is Finger.OnFloatingStick -> {\\n" +
-                  indent + "    // PSP Collection's dynamic-origin stick: independent X/Y clamp.\\n" +
-                  indent + "    val radius = floatingRadius().coerceAtLeast(1f)\\n" +
-                  indent + "    val dx = ((change.position.x - finger.origin.x) / radius).coerceIn(-1f, 1f)\\n" +
-                  indent + "    val dy = ((change.position.y - finger.origin.y) / radius).coerceIn(-1f, 1f)\\n" +
-                  indent + "    finger.value = Offset(dx, dy)\\n" +
-                  indent + "    sticks[finger.stick] = finger.value\\n" +
-                  indent + "    sink.onStick(finger.stick, finger.value.x, finger.value.y)\\n" +
+                  indent + "is Finger.OnFloatingStick -> {\n" +
+                  indent + "    // PSP Collection's dynamic-origin stick: independent X/Y clamp.\n" +
+                  indent + "    val radius = floatingRadius().coerceAtLeast(1f)\n" +
+                  indent + "    val dx = ((change.position.x - finger.origin.x) / radius).coerceIn(-1f, 1f)\n" +
+                  indent + "    val dy = ((change.position.y - finger.origin.y) / radius).coerceIn(-1f, 1f)\n" +
+                  indent + "    finger.value = Offset(dx, dy)\n" +
+                  indent + "    sticks[finger.stick] = finger.value\n" +
+                  indent + "    sink.onStick(finger.stick, finger.value.x, finger.value.y)\n" +
                   indent + "}"
               )
               p = p[:move_match.start()] + new_move + p[move_match.end():]
