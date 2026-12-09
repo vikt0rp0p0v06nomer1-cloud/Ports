@@ -1172,7 +1172,7 @@ jobs:
               raise SystemExit("Could not find the PS2 launcher footer for the PSP app shortcut")
           psp_button = """Button(
                           onClick = {
-                              val launch = context.packageManager.getLaunchIntentForPackage("com.gow.mobilecollection")
+                              val launch = context.packageManager.getLaunchIntentForPackage("com.gow.pspmobilecollection")
                               if (launch != null) context.startActivity(launch)
                               else android.widget.Toast.makeText(context, "Установите God of War PSP Collection, чтобы открыть PSP-версию.", android.widget.Toast.LENGTH_LONG).show()
                           },
@@ -1258,8 +1258,8 @@ jobs:
           # Allow Android 11+ to discover the installed PSP port package.
           manifest = Path("app/src/main/AndroidManifest.xml")
           a = manifest.read_text()
-          if 'com.gow.mobilecollection' not in a:
-              a = a.replace('<application', '<queries><package android:name="com.gow.mobilecollection" /></queries>\n    <application', 1)
+          if 'com.gow.pspmobilecollection' not in a:
+              a = a.replace('<application', '<queries><package android:name="com.gow.pspmobilecollection" /></queries>\n    <application', 1)
           manifest.write_text(a)
           PY
       - name: Fix continuous left analog input and draw R2 trigger artwork
@@ -1445,7 +1445,7 @@ jobs:
                   ind + "            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {\n" +
                   ind + '                Text("PSP COLLECTION", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n' +
                   ind + '                Text("CHAINS OF OLYMPUS  •  GHOST OF SPARTA", color = Color(0xFFCDB9A4), style = MaterialTheme.typography.bodySmall)\n' +
-                  ind + '                Button(onClick = { val launch = context.packageManager.getLaunchIntentForPackage("com.gow.mobilecollection"); if (launch != null) context.startActivity(launch) else android.widget.Toast.makeText(context, "Установите God of War PSP Collection", android.widget.Toast.LENGTH_LONG).show() }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("ЗАПУСТИТЬ PSP COLLECTION") }\n' +
+                  ind + '                Button(onClick = { val launch = context.packageManager.getLaunchIntentForPackage("com.gow.pspmobilecollection"); if (launch != null) context.startActivity(launch) else android.widget.Toast.makeText(context, "Установите God of War PSP Collection", android.widget.Toast.LENGTH_LONG).show() }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("ЗАПУСТИТЬ PSP COLLECTION") }\n' +
                   ind + "            }\n" +
                   ind + "        }\n" +
                   ind + "    }\n"
@@ -1455,9 +1455,9 @@ jobs:
 
           # Android 11+ package visibility: use the real PSP Collection application id.
           manifest = Path("app/src/main/AndroidManifest.xml")
-          a = manifest.read_text().replace("com.gow.pspmobilecollection", "com.gow.mobilecollection")
-          if "com.gow.mobilecollection" not in a:
-              a = a.replace("<application", '<queries><package android:name="com.gow.mobilecollection" /></queries>\n    <application', 1)
+          a = manifest.read_text().replace("com.gow.pspmobilecollection", "com.gow.pspmobilecollection")
+          if "com.gow.pspmobilecollection" not in a:
+              a = a.replace("<application", '<queries><package android:name="com.gow.pspmobilecollection" /></queries>\n    <application', 1)
           manifest.write_text(a)
           PY
       - name: Keep both God of War slots visible and enforce captured analog stick
@@ -1996,7 +1996,7 @@ jobs:
                                   Text("CHAINS OF OLYMPUS  •  GHOST OF SPARTA", color = Color(0xFF9DA5A9),
                                       style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
                                   Button(onClick = {
-                                      val launch = context.packageManager.getLaunchIntentForPackage("com.gow.mobilecollection")
+                                      val launch = context.packageManager.getLaunchIntentForPackage("com.gow.pspmobilecollection")
                                       if (launch != null) context.startActivity(launch)
                                       else android.widget.Toast.makeText(context, "Установите PSP Collection", android.widget.Toast.LENGTH_LONG).show()
                                   }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -2016,6 +2016,25 @@ jobs:
           }"""
           s = s[:start] + replacement + s[end:]
           file.write_text(s)
+          PY
+      - name: Configure PSP Collection package visibility
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          s = manifest.read_text()
+          package = "com.gow.pspmobilecollection"
+          if '<queries>' not in s:
+              s = s.replace(
+                  '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+                  '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\\n    <queries><package android:name="' + package + '" /></queries>',
+                  1,
+              )
+          elif package not in s:
+              s = s.replace('<queries>', '<queries><package android:name="' + package + '" /></queries>', 1)
+          manifest.write_text(s)
+          print("PSP Collection launch package configured:", package)
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
