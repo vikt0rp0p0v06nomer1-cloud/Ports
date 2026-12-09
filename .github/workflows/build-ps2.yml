@@ -1816,6 +1816,160 @@ jobs:
               raise SystemExit("Floating analog release is not sent to the emulator")
           pad.write_text(p)
           PY
+      - name: Port PSP Collection horizontal launcher layout to PS2
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          file = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          s = file.read_text()
+          needed = [
+              "import androidx.compose.foundation.horizontalScroll",
+              "import androidx.compose.foundation.layout.width",
+          ]
+          for item in needed:
+              if item not in s:
+                  s = s.replace("import androidx.compose.foundation.ExperimentalFoundationApi",
+                                item + "\\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
+
+          start = s.index("    Scaffold(\\n", s.index("private fun LibraryContent("))
+          end = s.index("\\n}\\n\\n@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nprivate fun GameRow", start)
+          replacement = """    val context = LocalContext.current
+          val detectedGames = state.games.orEmpty()
+          fun isGow(game: Game): Boolean {
+              val name = (game.title + " " + game.fileName).lowercase()
+              return name.contains("god of war") && !name.contains("chains of olympus") &&
+                  !name.contains("ghost of sparta") && !name.contains("collection") && !name.contains("origins")
+          }
+          val gow1 = detectedGames.firstOrNull { isGow(it) && !it.title.contains("II", true) && !it.title.contains("2") && !it.fileName.contains("gow2", true) }
+          val gow2 = detectedGames.firstOrNull { isGow(it) && (it.title.contains("II", true) || it.title.contains("2") || it.fileName.contains("gow2", true)) }
+          val slots = listOf(
+              Triple("GOD OF WAR", "GOD OF WAR (2005)  •  PLAYSTATION 2", gow1),
+              Triple("GOD OF WAR II", "GOD OF WAR II (2007)  •  PLAYSTATION 2", gow2),
+          )
+          Scaffold(
+              containerColor = Color(0xFF080A0D),
+              snackbarHost = { SnackbarHost(snackbarHostState) },
+          ) { innerPadding ->
+              Column(
+                  Modifier.fillMaxSize().padding(innerPadding)
+                      .background(Brush.verticalGradient(listOf(Color(0xFF080A0D), Color(0xFF202326), Color(0xFF0A0C0E))))
+                      .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp),
+              ) {
+                  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                      Text("GOD OF WAR  /  PS2 COLLECTION", Modifier.weight(1f),
+                          color = Color(0xFFE5E8EA), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                      Text("⚙", Modifier.clickable { onOpenSettings() }.padding(horizontal = 12.dp),
+                          color = Color(0xFFD9DFE2), style = MaterialTheme.typography.headlineSmall)
+                      Text("➤", Modifier.clickable {
+                          runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://t.me/portistarihigr"))) }
+                      }.padding(horizontal = 8.dp), color = Color(0xFFD9DFE2), style = MaterialTheme.typography.headlineSmall)
+                  }
+                  Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                      listOf("ГЛАВНАЯ", "НАСТРОЙКИ", "СООБЩЕСТВО").forEachIndexed { index, label ->
+                          val action = when (index) {
+                              1 -> onOpenSettings
+                              2 -> ({ runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://t.me/portistarihigr"))) } })
+                              else -> ({})
+                          }
+                          Text(label, Modifier.clickable { action() }.background(
+                              if (index == 0) Color(0xFF33201E) else Color.Transparent, RoundedCornerShape(2.dp)
+                          ).padding(horizontal = 13.dp, vertical = 9.dp),
+                              color = if (index == 0) Color(0xFFFFC2A0) else Color(0xFF9DA5A9),
+                              style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                      }
+                  }
+                  Text("HQ  /  THE GODS WILL FALL", color = Color(0xFFC45A50),
+                      style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                  Text("GOD OF WAR", color = Color(0xFFF0EEEE),
+                      style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                  Text("PLAY THE LEGEND  /  PS2 COLLECTION", color = Color(0xFFB5BBC0),
+                      style = MaterialTheme.typography.labelSmall)
+                  Box(Modifier.padding(top = 8.dp, bottom = 12.dp).width(210.dp).height(2.dp)
+                      .background(Brush.horizontalGradient(listOf(Color(0xFFA53A32), Color(0x668E3430), Color.Transparent))))
+                  if (state.bios == null) {
+                      Card(Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                          colors = CardDefaults.cardColors(containerColor = Color(0xFF342522)),
+                          shape = RoundedCornerShape(3.dp)) {
+                          Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                              Column(Modifier.weight(1f)) {
+                                  Text("ТРЕБУЕТСЯ BIOS PLAYSTATION 2", color = Color(0xFFFFC2A0), fontWeight = FontWeight.Bold)
+                                  Text("Добавь BIOS один раз для запуска игр.", color = Color(0xFFD0D5D8), style = MaterialTheme.typography.bodySmall)
+                              }
+                              Button(onClick = onOpenBios) { Text("BIOS") }
+                          }
+                      }
+                  }
+                  Text("SELECT YOUR GAME", color = Color(0xFFC2C7C9),
+                      style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                      modifier = Modifier.padding(bottom = 8.dp))
+                  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(300.dp),
+                      horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                      slots.forEachIndexed { index, slot ->
+                          val game = slot.third
+                          Card(Modifier.width(248.dp).height(300.dp),
+                              colors = CardDefaults.cardColors(containerColor = Color(0xFF171A1D)),
+                              shape = RoundedCornerShape(3.dp)) {
+                              Column(Modifier.fillMaxSize()) {
+                                  Box(Modifier.fillMaxWidth().weight(1f).background(
+                                      Brush.verticalGradient(if (index == 0)
+                                          listOf(Color(0xFF655044), Color(0xFF292321), Color(0xFF101214))
+                                      else listOf(Color(0xFF4B3432), Color(0xFF252124), Color(0xFF101214))
+                                  )), contentAlignment = Alignment.BottomCenter) {
+                                      Text(slot.first, Modifier.padding(12.dp), color = Color(0xFFF3EEEE),
+                                          style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
+                                          textAlign = TextAlign.Center)
+                                  }
+                                  Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                      Text(slot.second, color = Color(0xFFD6DADD), style = MaterialTheme.typography.labelSmall)
+                                      Text(if (game == null) "НЕ ГОТОВА • ОБРАЗ НЕ НАЙДЕН" else "ГОТОВА К ЗАПУСКУ",
+                                          color = if (game == null) Color(0xFFB4B8BA) else Color(0xFFB8C8B7),
+                                          style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
+                                      Button(onClick = { if (game != null) onGameClick(game) },
+                                          enabled = game != null, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                          Text(if (game == null) "ИГРА НЕ ГОТОВА" else "ИГРАТЬ")
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                      Card(Modifier.width(248.dp).height(300.dp),
+                          colors = CardDefaults.cardColors(containerColor = Color(0xFF171A1D)),
+                          shape = RoundedCornerShape(3.dp)) {
+                          Column(Modifier.fillMaxSize()) {
+                              Box(Modifier.fillMaxWidth().weight(1f).background(
+                                  Brush.verticalGradient(listOf(Color(0xFF303438), Color(0xFF171A1D), Color(0xFF090B0D))
+                              )), contentAlignment = Alignment.Center) {
+                                  Text("GOD OF WAR", color = Color(0xFF989EA1),
+                                      style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                              }
+                              Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                  Text("PSP COLLECTION", color = Color(0xFFD6DADD), style = MaterialTheme.typography.labelSmall)
+                                  Text("CHAINS OF OLYMPUS  •  GHOST OF SPARTA", color = Color(0xFF9DA5A9),
+                                      style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
+                                  Button(onClick = {
+                                      val launch = context.packageManager.getLaunchIntentForPackage("com.gow.mobilecollection")
+                                      if (launch != null) context.startActivity(launch)
+                                      else android.widget.Toast.makeText(context, "Установите PSP Collection", android.widget.Toast.LENGTH_LONG).show()
+                                  }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                      Text("ЗАПУСТИТЬ PSP COLLECTION")
+                                  }
+                              }
+                          }
+                      }
+                  }
+                  OutlinedButton(onClick = onPickGameFolder, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                      Text(if (state.hasGameFolder) "ОБНОВИТЬ / ИЗМЕНИТЬ ПАПКУ ИГР" else "ВЫБРАТЬ ПАПКУ С ИГРАМИ")
+                  }
+                  Text("GOD OF WAR PS2 COLLECTION  •  OFFLINE GAME LIBRARY",
+                      Modifier.fillMaxWidth().padding(top = 8.dp),
+                      color = Color(0xFF7F898E), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+              }
+          }"""
+          s = s[:start] + replacement + s[end:]
+          file.write_text(s)
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: |
