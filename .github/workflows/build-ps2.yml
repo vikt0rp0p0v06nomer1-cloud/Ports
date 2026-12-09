@@ -1880,8 +1880,7 @@ jobs:
 
           start = s.index("    Scaffold(\n", s.index("private fun LibraryContent("))
           end = s.index("\n}\n\n@OptIn(ExperimentalFoundationApi::class)\n@Composable\nprivate fun GameRow", start)
-          replacement = """    val context = LocalContext.current
-          val detectedGames = state.games.orEmpty()
+          replacement = """    val detectedGames = state.games.orEmpty()
           fun isGow(game: Game): Boolean {
               val name = (game.title + " " + game.fileName).lowercase()
               return name.contains("god of war") && !name.contains("chains of olympus") &&
