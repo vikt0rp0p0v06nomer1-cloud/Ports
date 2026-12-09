@@ -57,7 +57,10 @@ jobs:
           mkdir -p ps2-source/app/src/main/assets
           if [ -f ports-assets/assets/gow-ps2/intro.mp4 ]; then
             cp ports-assets/assets/gow-ps2/intro.mp4 ps2-source/app/src/main/assets/intro.mp4
-            echo "God of War intro video installed"
+            echo "God of War intro video installed from assets/gow-ps2"
+          elif [ -f ports-assets/app/src/main/assets/intro.mp4 ]; then
+            cp ports-assets/app/src/main/assets/intro.mp4 ps2-source/app/src/main/assets/intro.mp4
+            echo "God of War intro video installed from the bundled launcher asset"
           else
             echo "No custom intro.mp4 supplied; build will use the built-in launch flow"
           fi
@@ -1022,8 +1025,12 @@ jobs:
           # A discreet, always-available in-game menu control sits above the rendered game.
           anchor = """                    if (serial != null && settings?.gemini?.memosVisible == true && memoList.isNotEmpty()) {"""
           menu_button = """                    if (core.hasActiveVm && !menuOpen && !gowSettingsOpen && !editPadOnly) {
-                          TextButton(onClick = ::openMenu, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)) {
-                              Text("МЕНЮ")
+                          Row(
+                              modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+                              horizontalArrangement = Arrangement.spacedBy(6.dp),
+                          ) {
+                              TextButton(onClick = ::openMenu) { Text("СТОП") }
+                              TextButton(onClick = { menuOpen = false; gowSettingsOpen = true }) { Text("НАСТРОЙКИ") }
                           }
                       }
           """
