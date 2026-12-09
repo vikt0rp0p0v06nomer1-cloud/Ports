@@ -2017,25 +2017,6 @@ jobs:
           s = s[:start] + replacement + s[end:]
           file.write_text(s)
           PY
-      - name: Configure PSP Collection package visibility
-        working-directory: ps2-source
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path("app/src/main/AndroidManifest.xml")
-          s = manifest.read_text()
-          package = "com.gow.pspmobilecollection"
-          if '<queries>' not in s:
-              s = s.replace(
-                  '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
-                  '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\\n    <queries><package android:name="' + package + '" /></queries>',
-                  1,
-              )
-          elif package not in s:
-              s = s.replace('<queries>', '<queries><package android:name="' + package + '" /></queries>', 1)
-          manifest.write_text(s)
-          print("PSP Collection launch package configured:", package)
-          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: |
