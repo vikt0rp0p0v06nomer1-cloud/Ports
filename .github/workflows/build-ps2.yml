@@ -1766,12 +1766,12 @@ jobs:
           pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
           p = pad.read_text()
 
-          old_move = """                        is Finger.OnFloatingStick -> {
+          old_move = """is Finger.OnFloatingStick -> {
                             val v = (change.position - finger.origin) / floatingRadius()
                             val distance = v.getDistance()
                             finger.value = if (distance > 1f) v / distance else v
                         }"""
-          new_move = """                        is Finger.OnFloatingStick -> {
+          new_move = """is Finger.OnFloatingStick -> {
                             // Match PSP Collection: independent X/Y clamp around the
                             // captured finger-down point, with a 43dp full-tilt radius.
                             val radius = floatingRadius().coerceAtLeast(1f)
@@ -1816,13 +1816,13 @@ jobs:
 
           # Match PSP Collection's dynamic-stick activation zone: unused lower-left
           # space starts the left analog; no floating right-stick is ever created.
-          old_zone = """                        null -> {
+          old_zone = """null -> {
                             val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right
                             val taken = fingers.values.any { it is Finger.OnFloatingStick && it.stick == stick }
                             if (!floating || taken || change.position.y < gameBottom) continue
                             Finger.OnFloatingStick(stick, change.position, Offset.Zero)
                         }"""
-          new_zone = """                        null -> {
+          new_zone = """null -> {
                             if (!floating || change.position.x >= areaWidth * 0.42f ||
                                 change.position.y <= areaHeight * 0.42f ||
                                 change.position.y < gameBottom) continue
