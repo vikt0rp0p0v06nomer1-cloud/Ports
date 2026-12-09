@@ -1774,9 +1774,12 @@ jobs:
                   "class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n        class RightZone(val origin: Offset, var value: Offset, var moved: Boolean = false) : Finger",
                   1,
               )
-          handle_start = p.find("    fun handle(changes: List<PointerInputChange>) {")
-          handle_end = p.find("    fun releaseAll()", handle_start)
-          if handle_start < 0 or handle_end < 0:
+          handle_marker = "fun handle(changes: List<PointerInputChange>) {"
+          handle_pos = p.find(handle_marker)
+          handle_start = p.rfind("\\n", 0, handle_pos) + 1 if handle_pos >= 0 else -1
+          handle_end = p.find("fun releaseAll()", handle_pos) if handle_pos >= 0 else -1
+          release_line_start = p.rfind("\\n", 0, handle_end) + 1 if handle_end >= 0 else -1
+          if handle_start < 0 or release_line_start < 0:
               raise SystemExit("Cannot locate TouchTracker.handle boundaries")
           new_handle = """    fun handle(changes: List<PointerInputChange>) {
               val controls = layout?.controls ?: return
@@ -1843,6 +1846,8 @@ jobs:
               }
               publish()
           }
+          """
+          p = p[:handle_start] + new_handle + "\\n" + p[release_line_start:]
 
           # Use the same 43dp full-tilt radius as PSP Collection's radius(0).
           p = p.replace(
