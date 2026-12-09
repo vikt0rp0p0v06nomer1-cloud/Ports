@@ -2072,6 +2072,8 @@ jobs:
               "import android.widget.VideoView",
               "import androidx.compose.ui.viewinterop.AndroidView",
               "import androidx.compose.ui.window.Dialog",
+              "import androidx.compose.material3.Switch",
+              "import androidx.compose.foundation.layout.aspectRatio",
           ]
           for item in imports:
               if item not in q:
@@ -2080,6 +2082,7 @@ jobs:
           if anchor not in q:
               raise SystemExit("LibraryScreen context anchor missing")
           q = q.replace(anchor, anchor + """
+              val onLaunchSelectedGame: (Game) -> Unit = viewModel::onGameClicked
               var introGame by remember { mutableStateOf<Game?>(null) }
               var introEnabled by remember { mutableStateOf(true) }
               introGame?.let { selectedGame ->
@@ -2116,9 +2119,7 @@ jobs:
           marker = "    LibraryContent("
           if marker not in q:
               raise SystemExit("LibraryContent call missing")
-          q = q.replace(marker, """    val onLaunchSelectedGame: (Game) -> Unit = viewModel::onGameClicked
-
-    LibraryContent(""", 1)
+          q = q.replace(marker, "    LibraryContent(", 1)
           q = q.replace("onGameClick = viewModel::onGameClicked,", """onGameClick = { game ->
               if (introEnabled) introGame = game else onLaunchSelectedGame(game)
           },""", 1)
