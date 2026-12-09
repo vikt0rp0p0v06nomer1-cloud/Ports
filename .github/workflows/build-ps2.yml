@@ -2058,6 +2058,118 @@ jobs:
               raise SystemExit("The native drag/resize editor UI is unavailable")
           path.write_text(source)
           PY
+      - name: Enable intro playback and prevent touch-control overlap
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          # Play the bundled intro immediately before launching a selected game.
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          q = library.read_text()
+          imports = [
+              "import android.net.Uri",
+              "import android.widget.VideoView",
+              "import androidx.compose.ui.viewinterop.AndroidView",
+              "import androidx.compose.ui.window.Dialog",
+          ]
+          for item in imports:
+              if item not in q:
+                  q = q.replace("import androidx.compose.ui.platform.LocalContext", item + "\\nimport androidx.compose.ui.platform.LocalContext", 1)
+          anchor = "    val context = LocalContext.current"
+          if anchor not in q:
+              raise SystemExit("LibraryScreen context anchor missing")
+          q = q.replace(anchor, anchor + """
+              var introGame by remember { mutableStateOf<Game?>(null) }
+              var introEnabled by remember { mutableStateOf(true) }
+              introGame?.let { selectedGame ->
+                  Dialog(onDismissRequest = {
+                      introGame = null
+                      onLaunchSelectedGame(selectedGame)
+                  }) {
+                      AndroidView(
+                          factory = { ctx ->
+                              VideoView(ctx).apply {
+                                  setVideoPath("file:///android_asset/intro.mp4")
+                                  setOnCompletionListener {
+                                      introGame = null
+                                      onLaunchSelectedGame(selectedGame)
+                                  }
+                                  setOnErrorListener { _, _, _ ->
+                                      introGame = null
+                                      onLaunchSelectedGame(selectedGame)
+                                      true
+                                  }
+                                  setOnPreparedListener { player ->
+                                      player.isLooping = false
+                                      start()
+                                  }
+                              }
+                          },
+                          update = { },
+                          modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                      )
+                  }
+              }
+          """, 1)
+          # Define the launch continuation and route game taps through the intro.
+          marker = "    LibraryContent("
+          if marker not in q:
+              raise SystemExit("LibraryContent call missing")
+          q = q.replace(marker, """    val onLaunchSelectedGame: (Game) -> Unit = viewModel::onGameClicked
+
+    LibraryContent(""", 1)
+          q = q.replace("onGameClick = viewModel::onGameClicked,", """onGameClick = { game ->
+              if (introEnabled) introGame = game else onLaunchSelectedGame(game)
+          },""", 1)
+          # Add a small opt-out switch near the collection footer, where it remains discoverable.
+          q = q.replace(
+              'Text("PLAYSTATION 2 • ARM64",',
+              'Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("ИНТРО ПЕРЕД ЗАПУСКОМ", modifier = Modifier.weight(1f)); Switch(checked = introEnabled, onCheckedChange = { introEnabled = it }) }\\n                      Text("PLAYSTATION 2 • ARM64",',
+              1,
+          )
+          if "setVideoPath(\"file:///android_asset/intro.mp4\")" not in q:
+              raise SystemExit("Intro VideoView was not inserted")
+          library.write_text(q)
+
+          # In the layout editor, reject a drag if the moved control would intersect
+          # another control. This uses actual on-screen control radii and includes extras.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          old = """                                        val moved = clamped - center
+                                        editor.move(landscape, id, moved.x / size.width, moved.y / size.height)"""
+          new = """                                        val moved = clamped - center
+                                        val target = center + moved
+                                        val movingRadius = currentLayout.controls.firstOrNull { it.id == id }?.let { control ->
+                                            when (control) {
+                                                is TouchControl.Button -> max(control.bounds.width, control.bounds.height) / 2f
+                                                is TouchControl.DPad -> control.radius
+                                                is TouchControl.Stick -> control.radius
+                                            }
+                                        } ?: extraRadius * (currentLayout.extraScales[PadExtra.entries.firstOrNull { it.id == id }] ?: 1f)
+                                        val gap = 8.dp.toPx()
+                                        val overlapsControl = currentLayout.controls.any { other ->
+                                            if (other.id == id) false else {
+                                                val otherCenter = currentLayout.centerOf(other.id)
+                                                val otherRadius = when (other) {
+                                                    is TouchControl.Button -> max(other.bounds.width, other.bounds.height) / 2f
+                                                    is TouchControl.DPad -> other.radius
+                                                    is TouchControl.Stick -> other.radius
+                                                }
+                                                otherCenter != null && (target - otherCenter).getDistance() < movingRadius + otherRadius + gap
+                                            }
+                                        }
+                                        val overlapsExtra = currentLayout.extras.any { (extra, otherCenter) ->
+                                            extra.id != id && (target - otherCenter).getDistance() < movingRadius + extraRadius * (currentLayout.extraScales[extra] ?: 1f) + gap
+                                        }
+                                        if (!overlapsControl && !overlapsExtra) {
+                                            editor.move(landscape, id, moved.x / size.width, moved.y / size.height)
+                                        }"""
+          if old not in p:
+              raise SystemExit("Could not find touch editor drag update")
+          p = p.replace(old, new, 1)
+          pad.write_text(p)
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: |
