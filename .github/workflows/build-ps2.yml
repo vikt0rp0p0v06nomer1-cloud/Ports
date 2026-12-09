@@ -1775,7 +1775,7 @@ jobs:
               indent = move_match.group(1)
               new_move = (
                   indent + "is Finger.OnFloatingStick -> {\n" +
-                  indent + "    // PSP Collection's dynamic-origin stick: independent X/Y clamp.\n" +
+                  indent + "    // PSP Collection dynamic-origin analog: clamp X and Y independently.\n" +
                   indent + "    val radius = floatingRadius().coerceAtLeast(1f)\n" +
                   indent + "    val dx = ((change.position.x - finger.origin.x) / radius).coerceIn(-1f, 1f)\n" +
                   indent + "    val dy = ((change.position.y - finger.origin.y) / radius).coerceIn(-1f, 1f)\n" +
@@ -1788,48 +1788,21 @@ jobs:
           elif "sink.onStick(finger.stick, finger.value.x, finger.value.y)" not in p:
               raise SystemExit("Could not locate floating-stick movement branch")
 
-          old_up = """                !change.pressed -> {
-                    val ended = fingers.remove(id)
-                    if (ended is Finger.RightZone && !ended.moved) {
-                        sink.onButton(PadButton.Circle, true)
-                        sink.onButton(PadButton.Circle, false)
-                        onPress()
-                    }
-                    if (ended != null) change.consume()
-                }"""
-          new_up = """                !change.pressed -> {
-                    val ended = fingers.remove(id)
-                    if (ended is Finger.OnFloatingStick) {
-                        // Release the left analog only when its captured pointer lifts.
-                        sticks[ended.stick] = Offset.Zero
-                        sink.onStick(ended.stick, 0f, 0f)
-                    }
-                    if (ended is Finger.RightZone && !ended.moved) {
-                        sink.onButton(PadButton.Circle, true)
-                        sink.onButton(PadButton.Circle, false)
-                        onPress()
-                    }
-                    if (ended != null) change.consume()
-                }"""
-          if old_up in p:
-              p = p.replace(old_up, new_up, 1)
-          elif "sink.onStick(ended.stick, 0f, 0f)" not in p:
-              raise SystemExit("Could not locate captured floating-stick release branch")
+          release_anchor = "if (ended is Finger.RightZone && !ended.moved) {"
+          if "sink.onStick(ended.stick, 0f, 0f)" not in p:
+              if release_anchor not in p:
+                  raise SystemExit("Could not locate captured floating-stick release branch")
+              release_code = """if (ended is Finger.OnFloatingStick) {
+                                  sticks[ended.stick] = Offset.Zero
+                                  sink.onStick(ended.stick, 0f, 0f)
+                              }
+                              if (ended is Finger.RightZone && !ended.moved) {"""
+              p = p.replace(release_anchor, release_code, 1)
 
-          # The left floating stick is the only visible stick. The right half
-          # remains the invisible camera gesture zone above this handler.
+          # Never create a hidden right floating stick; right-side drag remains the camera zone.
           p = p.replace(
               "val stick = if (change.position.x < areaWidth / 2) PadStick.Left else PadStick.Right",
               "val stick = PadStick.Left",
-              1,
-          )
-          p = p.replace(old_zone, new_zone, 1)
-          elif "change.position.x >= areaWidth * 0.42f" not in p:
-              raise SystemExit("Could not restrict floating analog to PSP lower-left zone")
-
-          p = p.replace(
-              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * FLOATING_RADIUS_UNITS",
-              "fun floatingRadius(): Float = (layout?.unit ?: 0f) * 0.77f",
               1,
           )
           if "sink.onStick(finger.stick, finger.value.x, finger.value.y)" not in p:
