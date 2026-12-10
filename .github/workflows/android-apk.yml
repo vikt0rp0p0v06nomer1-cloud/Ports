@@ -87,8 +87,8 @@ jobs:
           done
           test -f app/src/main/jniLibs/arm64-v8a/libppsspp_jni.so
           find app/src/main/jniLibs -type f -name '*.so' -print
-      - name: Build both game launchers
-        run: gradle --no-daemon :app:assembleGowDebug :app:assembleCodDebug :app:assembleGowGhostDebug :app:assembleGowDuoDebug
+      - name: Build game launchers
+        run: gradle --no-daemon :app:assembleGowDebug :app:assembleCodDebug :app:assembleGowGhostDebug :app:assembleGowDuoDebug :app:assembleAcBloodlinesDebug
       - uses: actions/upload-artifact@v4
         with:
           name: GodOfWar-Chains-Launcher
@@ -109,4 +109,10 @@ jobs:
         with:
           name: GodOfWar-Mobile-Collection
           path: app/build/outputs/apk/gowDuo/debug/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Assassins-Creed-Bloodlines-Launcher
+          path: app/build/outputs/apk/acBloodlines/debug/*.apk
           if-no-files-found: error
