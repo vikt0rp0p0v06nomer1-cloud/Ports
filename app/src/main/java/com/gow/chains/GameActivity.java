@@ -226,6 +226,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         TouchPad() {
             super(GameActivity.this);
             setBackgroundColor(Color.TRANSPARENT);
+            setClickable(true);
+            setLongClickable(true);
             // The activity window is already hardware accelerated; avoid a full-screen offscreen layer.
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
             layoutPrefsName="psp_layout";
@@ -295,7 +297,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     for(float y=0;y<getHeight();y+=step)c.drawLine(0,y,getWidth(),y,p);
                 }
             }
-            if (!externalPadConnected || editMode) for (int i=0;i<labels.length;i++) {
+            if (org.ppsspp.ppsspp.BuildConfig.IS_AC || !externalPadConnected || editMode) for (int i=0;i<labels.length;i++) {
                 if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 if (org.ppsspp.ppsspp.BuildConfig.IS_AC && !editMode && (i==5 || i==8)) continue;
                 if (compactDpadEnabled && i>=2 && i<=4) continue;
@@ -695,7 +697,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
                 // Let PPSSPP's native Unthrottle touch control receive this touch.
                 if(inFastForward(x,y)) return false;
-                if(externalPadConnected) return false;
+                if(externalPadConnected && !org.ppsspp.ppsspp.BuildConfig.IS_AC) return false;
                 int b=hit(x,y);
                 if (action==MotionEvent.ACTION_DOWN && b<0 && x<getWidth()*0.42f && y>getHeight()*0.42f) b=0;
                 if(action==MotionEvent.ACTION_DOWN && b<0 && x>=getWidth()*.52f) {
