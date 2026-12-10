@@ -300,7 +300,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if (!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
                 if (!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
-                if(compactDpadEnabled && i==1) { drawCompactDpad(c,x,y,r); continue; }
+                if(compactDpadEnabled && i==1) { drawCompactDpad(c); continue; }
                 boolean actionTexture = i >= 5 && i <= 10;
                 if (actionTexture) {
                     p.setStyle(Paint.Style.FILL);
@@ -328,8 +328,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     }
                     drawActionIcon(c,i,x,y,r*(pressed ? .91f : 1f),texture);
                 } else {
-                    p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(editMode?190:105,30,35,45)); c.drawCircle(x,y,r,p);
-                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(editMode && selected==i ? Color.YELLOW : Color.argb(190,225,215,195)); c.drawCircle(x,y,r,p);
+                    p.setStyle(Paint.Style.FILL); p.setColor(org.ppsspp.ppsspp.BuildConfig.IS_AC?0xffcfe7f5:Color.argb(editMode?190:105,30,35,45)); c.drawCircle(x,y,r,p);
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(editMode && selected==i ? Color.YELLOW : (org.ppsspp.ppsspp.BuildConfig.IS_AC?0xff8bb8d2:Color.argb(190,225,215,195))); c.drawCircle(x,y,r,p);
                 }
                 if (!actionTexture) {
                     p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -390,10 +390,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             for(int i=0;i<4;i++) { drawRoundButton(c,pos[i][0],pos[i][1],r,radialDirection==i+1); drawDpadIcon(c,i+1,pos[i][0],pos[i][1],r*.72f); }
         }
         private void drawRoundButton(Canvas c,float x,float y,float r,boolean active) {
-            p.setStyle(Paint.Style.FILL); p.setColor(0xff172b3b); c.drawCircle(x,y,r,p);
-            p.setColor(0xff496a82); c.drawCircle(x-r*.18f,y-r*.22f,r*.68f,p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(active?0xffe9f8ff:0xff9bbbd0); c.drawCircle(x,y,r-dp(1),p);
-            p.setStrokeWidth(dp(1)); p.setColor(0xff34546c); c.drawCircle(x,y,r-dp(4),p); p.setStyle(Paint.Style.FILL);
+            p.setStyle(Paint.Style.FILL); p.setColor(0xffcfe7f5); c.drawCircle(x,y,r,p);
+            p.setColor(0xfff5fbff); c.drawCircle(x-r*.18f,y-r*.22f,r*.68f,p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(active?0xff4b9bc7:0xff8bb8d2); c.drawCircle(x,y,r-dp(1),p);
+            p.setStrokeWidth(dp(1)); p.setColor(0xffa9cfe3); c.drawCircle(x,y,r-dp(4),p); p.setStyle(Paint.Style.FILL);
         }
         private void drawDpadIcon(Canvas c,int direction,float x,float y,float scale) {
             c.save(); c.translate(x,y); c.scale(scale/18f,scale/18f);
