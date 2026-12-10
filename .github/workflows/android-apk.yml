@@ -1,4 +1,4 @@
-name: Build God of War + Call of Duty PSP APKs
+name: Build PSP Android Game Launchers
 on:
   push:
     branches: [ main ]
