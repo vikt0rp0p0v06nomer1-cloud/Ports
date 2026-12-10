@@ -283,6 +283,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
+            final android.content.SharedPreferences controlPrefs=gamePreferences();
+            final boolean hideLr=controlPrefs.getBoolean("hide_lr_buttons",false);
             if (editMode) {
                 p.setColor(Color.argb(90,0,0,0)); p.setStyle(Paint.Style.FILL);
                 c.drawRect(0,0,getWidth(),getHeight(),p);
@@ -297,8 +299,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 if (org.ppsspp.ppsspp.BuildConfig.IS_AC && !editMode && (i==5 || i==8)) continue;
                 if (compactDpadEnabled && i>=2 && i<=4) continue;
-                if (!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
-                if (!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
+                if (!editMode && !controlPrefs.getBoolean("show_control_"+i, true)) continue;
+                if (!editMode && (i==5 || i==6) && hideLr) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 if(compactDpadEnabled && i==1) { drawCompactDpad(c); continue; }
                 boolean actionTexture = i >= 5 && i <= 10;
@@ -386,8 +388,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 return;
             }
             float d=dp(43)*buttonScale, r=dp(22)*buttonScale;
-            float[][] pos={{cx,cy-d},{cx,cy+d},{cx-d,cy},{cx+d,cy}};
-            for(int i=0;i<4;i++) { drawRoundButton(c,pos[i][0],pos[i][1],r,radialDirection==i+1); drawDpadIcon(c,i+1,pos[i][0],pos[i][1],r*.72f); }
+            drawRoundButton(c,cx,cy-d,r,radialDirection==1); drawDpadIcon(c,1,cx,cy-d,r*.72f);
+            drawRoundButton(c,cx,cy+d,r,radialDirection==2); drawDpadIcon(c,2,cx,cy+d,r*.72f);
+            drawRoundButton(c,cx-d,cy,r,radialDirection==3); drawDpadIcon(c,3,cx-d,cy,r*.72f);
+            drawRoundButton(c,cx+d,cy,r,radialDirection==4); drawDpadIcon(c,4,cx+d,cy,r*.72f);
         }
         private void drawRoundButton(Canvas c,float x,float y,float r,boolean active) {
             p.setStyle(Paint.Style.FILL); p.setColor(0xffcfe7f5); c.drawCircle(x,y,r,p);
@@ -410,8 +414,12 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.restore(); p.setStyle(Paint.Style.FILL);
         }
         private int radialHit(float x,float y) {
-            float d=dp(43)*sizes[1], r=dp(26)*sizes[1]; float[][] pos={{radialCenterX,radialCenterY-d},{radialCenterX,radialCenterY+d},{radialCenterX-d,radialCenterY},{radialCenterX+d,radialCenterY}};
-            for(int i=0;i<4;i++){float dx=x-pos[i][0],dy=y-pos[i][1];if(dx*dx+dy*dy<=r*r)return i+1;} return -1;
+            float d=dp(43)*sizes[1], r=dp(26)*sizes[1], rr=r*r;
+            float dx=x-radialCenterX, dy=y-(radialCenterY-d); if(dx*dx+dy*dy<=rr)return 1;
+            dx=x-radialCenterX; dy=y-(radialCenterY+d); if(dx*dx+dy*dy<=rr)return 2;
+            dx=x-(radialCenterX-d); dy=y-radialCenterY; if(dx*dx+dy*dy<=rr)return 3;
+            dx=x-(radialCenterX+d); dy=y-radialCenterY; if(dx*dx+dy*dy<=rr)return 4;
+            return -1;
         }
         private void updateRadial(float x,float y) {
             int next=radialHit(x,y); if(next==radialDirection)return;
@@ -552,13 +560,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             return -1;
         }
         private int hit(float x,float y) {
+            final android.content.SharedPreferences controlPrefs=gamePreferences();
+            final boolean hideLr=controlPrefs.getBoolean("hide_lr_buttons",false);
             int best=-1; float dist=Float.MAX_VALUE;
             for(int i=0;i<centers.length;i++) {
                 if(org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 if(org.ppsspp.ppsspp.BuildConfig.IS_AC && !editMode && (i==5 || i==8)) continue;
                 if(compactDpadEnabled && i>=2 && i<=4) continue;
-                if(!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
-                if(!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
+                if(!editMode && !controlPrefs.getBoolean("show_control_"+i, true)) continue;
+                if(!editMode && (i==5 || i==6) && hideLr) continue;
                 float cx=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth());
                 float cy=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight());
                 float dx=x-cx, dy=y-cy;
