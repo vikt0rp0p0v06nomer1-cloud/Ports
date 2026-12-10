@@ -37,10 +37,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private InputManager inputManager;
     private boolean externalPadConnected = false;
 
+    private android.content.SharedPreferences gamePreferences() {
+        String name = org.ppsspp.ppsspp.BuildConfig.IS_AC ? "ac_audio_video" : (org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video");
+        return getSharedPreferences(name, MODE_PRIVATE);
+    }
+
     private void preparePpssppConfig() {
         // v5 throughput profile: adaptive frame pacing and a deeper GPU queue
         // help mid-range devices sustain speed under demanding scenes.
-        android.content.SharedPreferences prefs=getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_AC ? "ac_audio_video" : (org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video"),MODE_PRIVATE);
+        android.content.SharedPreferences prefs=gamePreferences();
         // One-time migration: fill the complete landscape viewport by default.
         // Users can still disable stretching later from the in-game settings.
         if(!prefs.getBoolean("fullscreen_fill_v1",false)) {
@@ -220,7 +225,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
             layoutPrefsName="psp_layout";
             android.content.SharedPreferences prefs = getSharedPreferences(layoutPrefsName, MODE_PRIVATE);
-            controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences("gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
+            controlsOpacity=Math.max(.20f,Math.min(1f,gamePreferences().getFloat("controls_opacity",.82f)));
             setAlpha(controlsOpacity);
             String saved = prefs.getString("positions", null);
             if (saved != null) try {
@@ -284,7 +289,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if (!externalPadConnected || editMode) for (int i=0;i<labels.length;i++) {
                 if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
-                if (!editMode && !getSharedPreferences("gow_audio_video", MODE_PRIVATE).getBoolean("show_control_"+i, true)) continue;
+                if (!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
                 if (!editMode && (i==5 || i==6) && getSharedPreferences("gow_audio_video", MODE_PRIVATE).getBoolean("hide_lr_buttons", false)) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 boolean actionTexture = i >= 5 && i <= 10;
@@ -628,7 +633,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
     private void showStopSettings() {
         NativeApp.pause();
-        final android.content.SharedPreferences prefs = getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video", MODE_PRIVATE);
+        final android.content.SharedPreferences prefs = gamePreferences();
         final java.util.Map<String,Integer> values = new java.util.HashMap<>();
         final java.util.Map<String,Boolean> toggles = new java.util.HashMap<>();
         final android.app.Dialog dialog = new android.app.Dialog(this);
