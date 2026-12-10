@@ -708,7 +708,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
                 if(b==0){analogPointer=pid; dynamicBaseX=x; dynamicBaseY=y; setAnalog(0,0);}
                 else if(b==6){toggleR();}
-                else if(org.ppsspp.ppsspp.BuildConfig.IS_AC && b==9){toggleL();}
+                else if(org.ppsspp.ppsspp.BuildConfig.IS_AC && b==9){toggleL(); held.put(pid,b); button(b,true);}
                 else if(b>0){held.put(pid,b);button(b,true);}
                 invalidate(); return true;
             }
