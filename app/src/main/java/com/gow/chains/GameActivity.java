@@ -201,20 +201,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private final String[] labels = {"ANALOG","↑","↓","←","→","L","R","△","○","×","□","START","SELECT"};
         private final String[] editorNames = {"АНАЛОГ","ВВЕРХ","ВНИЗ","ВЛЕВО","ВПРАВО","БЛОК","УКЛОН","СИЛЬНАЯ АТАКА","ЗАХВАТ","ПРЫЖОК","ОБЫЧНАЯ АТАКА","СТАРТ","ВЫБОР"};
         private int analogPointer = -1;
-        // Right-side swipe: hold L+R and steer the left analog stick by swipe direction.
-        private int evadeSwipePointer = -1;
-        private float evadeSwipeStartX, evadeSwipeStartY;
-        private boolean evadeChordHeld = false;
-        private final Handler gestureHandler = new Handler(Looper.getMainLooper());
-        private int gesturePointer = -1;
-        private int gestureKey = -1;
-        private float gestureStartX, gestureStartY, gestureCurrentX, gestureCurrentY, gestureMaxDistance;
-        private float swipeCenterX=.75f, swipeCenterY=.55f, swipeScale=1f;
+
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
-        // PPSSPP maps its virtual right stick to Z/RZ, not RX/RY.
-        private final int[] cameraAxes = {MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ};
-        private final float[] cameraValues = {0f, 0f};
+
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
         private float controlsOpacity = 0.82f;
         private final String layoutPrefsName;
@@ -240,13 +230,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     textures[i]=Math.max(0,Math.min(2,item.optInt("texture",0)));
                 }
             } catch (Exception ignored) {}
-            swipeCenterX=prefs.getFloat("swipe_x",.75f);
-            swipeCenterY=prefs.getFloat("swipe_y",.55f);
-            swipeScale=Math.max(.65f,Math.min(1.5f,prefs.getFloat("swipe_scale",1f)));
-            if(!prefs.getBoolean("camera_zone_v2",false)) {
-                swipeCenterX=.75f; swipeCenterY=.55f; swipeScale=1f;
-                prefs.edit().putFloat("swipe_x",swipeCenterX).putFloat("swipe_y",swipeCenterY)
-                    .putFloat("swipe_scale",swipeScale).putBoolean("camera_zone_v2",true).apply();
+
             }
         }
 
@@ -340,7 +324,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 }
                 if (i==0) { p.setColor(Color.argb(210,245,190,95)); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
             }
-            if (org.ppsspp.ppsspp.BuildConfig.IS_COD && editMode) drawSwipeActionZone(c);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
             c.drawRoundRect(menuX()-dp(36),menuY()-dp(12),menuX()+dp(36),menuY()+dp(12),dp(8),dp(8),p);
             p.setColor(Color.WHITE); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(9));
@@ -371,8 +354,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     String caption=j==0?(grid?"СЕТКА ✓":"СЕТКА ×"):(j==3&&selected>=5&&selected<=10?tools[j]+" "+(textures[selected]+1)+"/3":tools[j]);
                     c.drawText(caption,cx[j],by+dp(3),p);
                 }
-                p.setColor(Color.WHITE); p.setTextSize(dp(10));
-                String selectedName=selected==13?("ВЫБРАНО: ЗОНА КАМЕРЫ  •  "+Math.round(swipeScale*100)+"%  •  ПЕРЕТАЩИ ЕЁ"):(selected>=0?("ВЫБРАНО: "+editorNames[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ ИЛИ ЗОНУ СВАЙПА");
+                p.setColor(Color.WHITE); p.setTextSize(dp(10));String selectedName=(selected>=0?("ВЫБРАНО: "+editorNames[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ");
                 c.drawText(selectedName,getWidth()/2f,dp(61),p);
             }
         }
@@ -451,65 +433,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.restore();
         }
 
-        // COD uses a broad gesture surface, not a virtual stick: no thumb knob,
-        // circular base or fixed directional buttons are drawn.
-        private float swipeLeft(){return swipeCenterX*getWidth()-getWidth()*.25f*swipeScale;}
-        private float swipeRight(){return swipeCenterX*getWidth()+getWidth()*.25f*swipeScale;}
-        private float swipeTop(){return swipeCenterY*getHeight()-getHeight()*.44f*swipeScale;}
-        private float swipeBottom(){return swipeCenterY*getHeight()+getHeight()*.44f*swipeScale;}
-        private void drawSwipeActionZone(Canvas c) {
-            float left=swipeLeft(), top=swipeTop(), right=swipeRight(), bottom=swipeBottom();
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(editMode&&selected==13?Color.argb(35,255,190,105):Color.argb(13,210,225,238));
-            c.drawRoundRect(left,top,right,bottom,dp(18),dp(18),p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(editMode&&selected==13?2.5f:1.2f));
-            p.setColor(editMode&&selected==13?0xffffc477:Color.argb(48,225,232,238));
-            c.drawRoundRect(left,top,right,bottom,dp(18),dp(18),p);
-            p.setStrokeWidth(dp(2.2f)); p.setColor(Color.argb(95,235,240,245));
-            float k=dp(13), len=dp(19);
-            c.drawLine(left+k,top+k,left+k+len,top+k,p); c.drawLine(left+k,top+k,left+k,top+k+len,p);
-            c.drawLine(right-k,top+k,right-k-len,top+k,p); c.drawLine(right-k,top+k,right-k,top+k+len,p);
-            c.drawLine(left+k,bottom-k,left+k+len,bottom-k,p); c.drawLine(left+k,bottom-k,left+k,bottom-k-len,p);
-            c.drawLine(right-k,bottom-k,right-k-len,bottom-k,p); c.drawLine(right-k,bottom-k,right-k,bottom-k-len,p);
-            p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(9));
-            p.setColor(Color.argb(editMode&&selected==13?230:105,255,255,255));
-            c.drawText("КАМЕРА • ПЕРЕТАЩИ ЗОНУ",(left+right)*.5f,bottom-dp(13),p);
-            if(gesturePointer>=0) {
-                float ex=gestureCurrentX, ey=gestureCurrentY;
-                p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-                p.setStrokeWidth(dp(5)); p.setColor(Color.argb(210,255,190,105));
-                c.drawLine(gestureStartX,gestureStartY,ex,ey,p);
-                p.setStyle(Paint.Style.FILL); c.drawCircle(gestureStartX,gestureStartY,dp(5),p);
-                if(gestureKey>=0) {
-                    p.setTextSize(dp(13)); p.setColor(Color.WHITE);
-                    String action=gestureKey==KeyEvent.KEYCODE_BUTTON_Y?"△  СИЛЬНАЯ":gestureKey==KeyEvent.KEYCODE_BUTTON_B?"○  ЗАХВАТ":gestureKey==KeyEvent.KEYCODE_BUTTON_A?"×  ПРЫЖОК":"□  АТАКА";
-                    c.drawText(action,gestureStartX,gestureStartY-dp(18),p);
-                }
-            }
-        }
-        private boolean inSwipeActionZone(float x,float y) {
-            return x>=swipeLeft() && x<=swipeRight() && y>=swipeTop() && y<=swipeBottom();
-        }
-        private void setCamera(float x,float y) {
-            float dead=.035f;
-            if(Math.abs(x)<dead)x=0f; else x=Math.copySign((Math.abs(x)-dead)/(1f-dead),x);
-            if(Math.abs(y)<dead)y=0f; else y=Math.copySign((Math.abs(y)-dead)/(1f-dead),y);
-            cameraValues[0]=Math.max(-1f,Math.min(1f,x));
-            cameraValues[1]=Math.max(-1f,Math.min(1f,y));
-            NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,cameraAxes,cameraValues,2);
-        }
-        private void clearCamera(){setCamera(0f,0f);}
-        private void updateSwipeAction(float x,float y) {
-            gestureCurrentX=x; gestureCurrentY=y;
-            float dx=x-gestureStartX, dy=y-gestureStartY;
-            float nx=dx/Math.max(dp(56),getWidth()*.19f);
-            float ny=dy/Math.max(dp(56),getHeight()*.24f);
-            float magnitude=(float)Math.hypot(nx,ny);
-            if(magnitude>1f){nx/=magnitude;ny/=magnitude;}
-            setCamera(nx,ny);
-            invalidate();
-        }
         private int editorToolAt(float x,float y) {
             float by=dp(88), bh=dp(28), buttonW=Math.min(dp(66),getWidth()*.11f);
             if(Math.abs(y-by)>bh*.5f+dp(7)) return -1;
@@ -518,7 +441,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             return -1;
         }
         private int hit(float x,float y) {
-            if(editMode && org.ppsspp.ppsspp.BuildConfig.IS_COD && inSwipeActionZone(x,y)) return 13;
             int best=-1; float dist=Float.MAX_VALUE;
             for(int i=0;i<centers.length;i++) {
                 if(org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
@@ -554,29 +476,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,analogAxes,analogValues,2);
         }
         private void clearAnalog(){setAnalog(0,0);}
-        private void beginEvadeSwipe(int pointer,float x,float y) {
-            evadeSwipePointer=pointer; evadeSwipeStartX=x; evadeSwipeStartY=y;
-            key(KeyEvent.KEYCODE_BUTTON_L1,true); key(KeyEvent.KEYCODE_BUTTON_R1,true);
-            evadeChordHeld=true; setAnalog(0,0);
-        }
-        private void updateEvadeSwipe(float x,float y) {
-            float nx=(x-evadeSwipeStartX)/Math.max(dp(52),getWidth()*.17f);
-            float ny=(y-evadeSwipeStartY)/Math.max(dp(52),getHeight()*.22f);
-            float length=(float)Math.hypot(nx,ny);
-            if(length>1f){nx/=length;ny/=length;}
-            // Swipe steers the real PSP analog axes, but leaves the on-screen
-            // stick knob visually centered and stationary.
-            analogValues[0]=Math.max(-1f,Math.min(1f,nx));
-            analogValues[1]=Math.max(-1f,Math.min(1f,ny));
-            NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,analogAxes,analogValues,2);
-        }
-        private void endEvadeSwipe() {
-            if(evadeChordHeld) {
-                key(KeyEvent.KEYCODE_BUTTON_L1,false); key(KeyEvent.KEYCODE_BUTTON_R1,false);
-                evadeChordHeld=false;
-            }
-            evadeSwipePointer=-1; clearAnalog();
-        }
+
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             int action=e.getActionMasked(), index=e.getActionIndex(), pid=e.getPointerId(index);
@@ -588,27 +488,17 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     int tool=editorToolAt(tx,ty);
                     if(tool>=0) {
                         if(tool==0) grid=!grid;
-                        else if(tool==1 && selected==13) swipeScale=Math.max(.65f,swipeScale-.10f);
                         else if(tool==1 && selected>=0 && selected<centers.length) sizes[selected]=Math.max(.60f,sizes[selected]-.10f);
-                        else if(tool==2 && selected==13) swipeScale=Math.min(1.50f,swipeScale+.10f);
                         else if(tool==2 && selected>=0 && selected<centers.length) sizes[selected]=Math.min(1.65f,sizes[selected]+.10f);
                         else if(tool==3 && selected>=5 && selected<=10) textures[selected]=(textures[selected]+1)%3;
-                        else if(tool==4) {
-                            if(selected==13) { swipeCenterX=.75f; swipeCenterY=.55f; swipeScale=1f; }
-                            else if(selected>=0 && selected<centers.length) { centers[selected][0]=defaults[selected][0]; centers[selected][1]=defaults[selected][1]; sizes[selected]=1f; textures[selected]=0; }
-                            else { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} swipeCenterX=.7825f; swipeCenterY=.6525f; swipeScale=1f; }
+                        else if(tool==4) {if(selected>=0 && selected<centers.length) { centers[selected][0]=defaults[selected][0]; centers[selected][1]=defaults[selected][1]; sizes[selected]=1f; textures[selected]=0; }
+                        else { for(int i=0;i<centers.length;i++){centers[i][0]=defaults[i][0];centers[i][1]=defaults[i][1];sizes[i]=1f;textures[i]=0;} }
                         }
                         saveLayout(); invalidate(); return true;
                     }
                     if (inMenu(tx,ty)) { saveLayout(); editMode=false; selected=-1; invalidate(); return true; }
                     selected=hit(tx,ty);
                     if(selected>=0 && selected<centers.length) { dragDx=centers[selected][0]*getWidth()-tx; dragDy=centers[selected][1]*getHeight()-ty; }
-                    else if(selected==13) { dragDx=swipeCenterX*getWidth()-tx; dragDy=swipeCenterY*getHeight()-ty; }
-                    invalidate(); return true;
-                }
-                if(action==MotionEvent.ACTION_MOVE && selected==13) {
-                    swipeCenterX=Math.max(.25f,Math.min(.78f,(e.getX()+dragDx)/Math.max(1,getWidth())));
-                    swipeCenterY=Math.max(.34f,Math.min(.67f,(e.getY()+dragDy)/Math.max(1,getHeight())));
                     invalidate(); return true;
                 }
                 if(action==MotionEvent.ACTION_MOVE && selected>=0 && selected<centers.length) {
@@ -650,17 +540,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 float x=e.getX(index), y=e.getY(index);
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
-                if(org.ppsspp.ppsspp.BuildConfig.IS_COD && inSwipeActionZone(x,y)) {
-                    gesturePointer=pid; gestureStartX=x; gestureStartY=y; gestureCurrentX=x; gestureCurrentY=y; gestureMaxDistance=0f; gestureKey=-1; clearCamera();
-                    invalidate(); return true;
-                }
-                // On Chains of Olympus / Ghost of Sparta, a swipe that starts
-                // in an unused part of the right half performs L+R and steers
-                // the left stick. Physical on-screen action buttons keep priority.
-                if(!org.ppsspp.ppsspp.BuildConfig.IS_COD && x>=getWidth()*.56f && hit(x,y)<0 &&
-                   !inMenu(x,y) && !inStop(x,y) && !inFastForward(x,y)) {
-                    beginEvadeSwipe(pid,x,y); invalidate(); return true;
-                }
+
                 // Let PPSSPP's native Unthrottle touch control receive this touch.
                 if(inFastForward(x,y)) return false;
                 if(externalPadConnected) return false;
@@ -673,12 +553,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 invalidate(); return true;
             }
             if(action==MotionEvent.ACTION_MOVE) {
-                if(evadeSwipePointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==evadeSwipePointer) {
-                    updateEvadeSwipe(e.getX(i),e.getY(i));
-                }
-                if(gesturePointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==gesturePointer) {
-                    updateSwipeAction(e.getX(i),e.getY(i)); invalidate();
-                }
+
                 if(analogPointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==analogPointer) {
                     float dx=(e.getX(i)-dynamicBaseX)/radius(0);
                     float dy=(e.getY(i)-dynamicBaseY)/radius(0);
@@ -688,17 +563,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL) {
                 if(action==MotionEvent.ACTION_CANCEL){releaseAll();return true;}
-                if(evadeSwipePointer==pid) {
-                    updateEvadeSwipe(e.getX(index),e.getY(index));
-                    endEvadeSwipe();
-                }
-                if(gesturePointer==pid) {
-                    // Include the final pointer position; short fast swipes may
-                    // produce no ACTION_MOVE before ACTION_UP.
-                    updateSwipeAction(e.getX(index),e.getY(index));
-                    clearCamera();
-                    gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
-                }
+
                 if(analogPointer==pid){analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
                 Integer b=held.remove(pid); if(b!=null)button(b,false);
                 invalidate(); return true;
@@ -707,9 +572,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         }
         void releaseAll(){
             for(Integer b:held.values())button(b,false); held.clear();
-            gesturePointer=-1; gestureKey=-1; gestureMaxDistance=0f;
-            endEvadeSwipe();
-            gestureHandler.removeCallbacksAndMessages(null); clearCamera();
             analogPointer=-1; dynamicBaseX=-1f; dynamicBaseY=-1f; clearAnalog();
         }
     }
