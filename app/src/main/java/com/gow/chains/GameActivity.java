@@ -213,6 +213,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private float swipeStartX, swipeStartY;
         private int swipeFaceKey = -1;
         private boolean rLatched = false;
+        private boolean lLatched = false;
         private boolean compactDpadEnabled = false;
         private int radialPointer = -1;
         private int radialDirection = -1;
@@ -294,6 +295,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if (!externalPadConnected || editMode) for (int i=0;i<labels.length;i++) {
                 if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
+                if (org.ppsspp.ppsspp.BuildConfig.IS_AC && !editMode && (i==5 || i==8)) continue;
                 if (!editMode && compactDpadEnabled && i>=1 && i<=4) continue;
                 if (!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
                 if (!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
@@ -422,6 +424,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
         // Restrained, game-style monochrome action pictograms with a single red accent.
         private void drawActionIcon(Canvas c,int index,float x,float y,float r,int texture) {
+            if(org.ppsspp.ppsspp.BuildConfig.IS_AC) { drawBloodlinesIcon(c,index,x,y,r); return; }
             c.save();
             c.translate(x,y);
             float scale=r/27f;
@@ -494,6 +497,44 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.restore();
         }
 
+        private void drawBloodlinesIcon(Canvas c,int index,float x,float y,float r) {
+            c.save(); c.translate(x,y); float k=r/27f; c.scale(k,k);
+            p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+            if(index==7) { // target: inverted, fully filled triangle
+                p.setStyle(Paint.Style.FILL); p.setColor(0xffeaf7ff);
+                android.graphics.Path tri=new android.graphics.Path(); tri.moveTo(-16,-11); tri.lineTo(16,-11); tri.lineTo(0,17); tri.close(); c.drawPath(tri,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(0xff7898ad); c.drawPath(tri,p);
+            } else if(index==10) { // square: standalone detailed clenched fist, no frame
+                p.setStyle(Paint.Style.FILL); p.setColor(0xffedf7ff);
+                android.graphics.Path fist=new android.graphics.Path();
+                fist.moveTo(-13,8); fist.quadTo(-15,4,-13,0); fist.lineTo(-11,-6); fist.quadTo(-10,-9,-7,-8);
+                fist.lineTo(-7,-15); fist.quadTo(-5,-19,-2,-16); fist.lineTo(0,-8);
+                fist.lineTo(2,-17); fist.quadTo(5,-20,7,-16); fist.lineTo(8,-7);
+                fist.lineTo(11,-13); fist.quadTo(14,-15,15,-10); fist.lineTo(15,1);
+                fist.quadTo(14,11,7,15); fist.quadTo(0,18,-8,14); fist.quadTo(-13,12,-13,8); fist.close(); c.drawPath(fist,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(0xff7895a8);
+                c.drawLine(-7,-5,-2,-4,p); c.drawLine(1,-5,6,-5,p); c.drawLine(8,-2,12,-3,p);
+                c.drawLine(-8,5,8,8,p); c.drawLine(-4,11,6,12,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.2f); p.setColor(0xffc7eaff); c.drawLine(-12,17,10,17,p);
+            } else if(index==9) {
+                if(lLatched) { // L held: sprinting leap
+                    p.setStyle(Paint.Style.FILL); p.setColor(0xffeaf7ff); c.drawCircle(1,-13,4,p);
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); p.setColor(0xffeaf7ff);
+                    c.drawLine(0,-8,3,3,p); c.drawLine(1,-5,-12,-12,p); c.drawLine(1,-5,13,-14,p);
+                    c.drawLine(3,3,-12,13,p); c.drawLine(3,3,15,8,p);
+                    p.setStrokeWidth(2); p.setColor(0xff8ed7ff); c.drawLine(-17,-15,-12,-12,p); c.drawLine(13,-18,17,-14,p);
+                } else { // L released: praying hands
+                    p.setStyle(Paint.Style.FILL); p.setColor(0xffeaf7ff);
+                    android.graphics.Path hands=new android.graphics.Path();
+                    hands.moveTo(-15,12); hands.lineTo(-11,5); hands.lineTo(-6,-5); hands.lineTo(-3,-17); hands.quadTo(0,-20,1,-15);
+                    hands.lineTo(1,-4); hands.lineTo(4,-17); hands.quadTo(7,-20,8,-15); hands.lineTo(8,-4);
+                    hands.lineTo(14,7); hands.lineTo(10,14); hands.lineTo(4,10); hands.lineTo(0,4); hands.lineTo(-5,11); hands.close(); c.drawPath(hands,p);
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.8f); p.setColor(0xff7898ad); c.drawLine(0,-12,0,5,p); c.drawLine(-9,7,-3,13,p); c.drawLine(9,7,3,13,p);
+                }
+            }
+            c.restore(); p.setStyle(Paint.Style.FILL);
+        }
+
         private int editorToolAt(float x,float y) {
             float by=dp(88), bh=dp(28), buttonW=Math.min(dp(66),getWidth()*.11f);
             if(Math.abs(y-by)>bh*.5f+dp(7)) return -1;
@@ -505,6 +546,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             int best=-1; float dist=Float.MAX_VALUE;
             for(int i=0;i<centers.length;i++) {
                 if(org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
+                if(org.ppsspp.ppsspp.BuildConfig.IS_AC && !editMode && (i==5 || i==8)) continue;
                 if(!editMode && compactDpadEnabled && i>=1 && i<=4) continue;
                 if(!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
                 if(!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
@@ -528,6 +570,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private void toggleR() {
             rLatched=!rLatched;
             key(KeyEvent.KEYCODE_BUTTON_R1,rLatched);
+            invalidate();
+        }
+        private void toggleL() {
+            lLatched=!lLatched;
+            key(KeyEvent.KEYCODE_BUTTON_L1,lLatched);
             invalidate();
         }
         private void updateSwipeChord(float x,float y) {
@@ -640,6 +687,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
                 if(b==0){analogPointer=pid; dynamicBaseX=x; dynamicBaseY=y; setAnalog(0,0);}
                 else if(b==6){toggleR();}
+                else if(org.ppsspp.ppsspp.BuildConfig.IS_AC && b==9){toggleL();}
                 else if(b>0){held.put(pid,b);button(b,true);}
                 invalidate(); return true;
             }
@@ -670,6 +718,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             if(radialDirection>0)button(radialDirection,false);
             radialPointer=-1; radialDirection=-1;
             if(rLatched){rLatched=false;key(KeyEvent.KEYCODE_BUTTON_R1,false);}
+            if(lLatched){lLatched=false;key(KeyEvent.KEYCODE_BUTTON_L1,false);}
             analogPointer=-1; dynamicBaseX=-1f; dynamicBaseY=-1f; clearAnalog();
         }
     }
