@@ -214,7 +214,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             setBackgroundColor(Color.TRANSPARENT);
             // The activity window is already hardware accelerated; avoid a full-screen offscreen layer.
             for (int i=0;i<centers.length;i++) { centers[i][0]=defaults[i][0]; centers[i][1]=defaults[i][1]; sizes[i]=1f; }
-            String selectedCollectionGame=getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains");
             layoutPrefsName="psp_layout";
             android.content.SharedPreferences prefs = getSharedPreferences(layoutPrefsName, MODE_PRIVATE);
             controlsOpacity=Math.max(.20f,Math.min(1f,getSharedPreferences("gow_audio_video",MODE_PRIVATE).getFloat("controls_opacity",.82f)));
@@ -230,8 +229,6 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     textures[i]=Math.max(0,Math.min(2,item.optInt("texture",0)));
                 }
             } catch (Exception ignored) {}
-
-            }
         }
 
         private float fastX() { return getWidth() * .80f; }
@@ -260,9 +257,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     array.put(item);
                 }
                 getSharedPreferences(layoutPrefsName, MODE_PRIVATE).edit()
-                    .putString("positions", array.toString())
-                    .putFloat("swipe_x",swipeCenterX).putFloat("swipe_y",swipeCenterY)
-                    .putFloat("swipe_scale",swipeScale).apply();
+                    .putString("positions", array.toString()).apply();
             } catch (org.json.JSONException ignored) {
                 // Keep the current layout in memory if serialization fails.
             }
