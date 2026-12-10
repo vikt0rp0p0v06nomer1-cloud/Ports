@@ -1,17 +1,24 @@
-# God of War: Chains of Olympus — Android shell
+# PSP Android Ports
 
-An Android landscape launcher/control-shell project. The user supplies their own legally obtained PSP game image.
+Landscape Android launchers built around the PPSSPP engine.
 
-## Current milestone
-- Native Android app scaffold (Kotlin, API 23+).
-- SAF document picker for a user-owned ISO/CSO/PBP image.
-- PSP-style on-screen control layout: analog, D-pad, L/R, face buttons, Start and Select.
-- Drag-and-drop layout editor with local position persistence.
-- GitHub Actions debug APK build.
+## Included game builds
+- God of War: Chains of Olympus
+- God of War: Ghost of Sparta
+- God of War PSP Collection
+- Call of Duty: Roads to Victory
+- Assassin’s Creed: Bloodlines
 
-## Important
-This initial milestone is **not yet a playable PSP emulator**. Selecting an image stores persistent read access, but gameplay requires integrating the PPSSPP emulator core and its Android native build. No copyrighted game image or emulator BIOS is bundled.
+## Features
+- Android APKs with a shared PPSSPP engine.
+- User-selected PSP game images through Android's Storage Access Framework.
+- On-screen analog stick, D-pad, L/R and face buttons.
+- Touch-control layout editor with saved positions and sizes.
+- Fullscreen landscape presentation and performance-oriented defaults.
+- Per-game settings storage.
+
+## Game files
+The user supplies their own legally obtained ISO, CSO or PBP image. No copyrighted game images are included in the repository or APKs.
 
 ## Build
-Push to `main` or run the workflow manually under Actions. The debug APK is published as a workflow artifact.
-
+Push to `main` or run the Android APK workflow manually. Each launcher is published as a separate GitHub Actions artifact.
