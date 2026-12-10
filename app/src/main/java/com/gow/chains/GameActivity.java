@@ -337,7 +337,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTypeface(Typeface.DEFAULT_BOLD);
                     p.setTextAlign(Paint.Align.CENTER); p.setTextSize(dp(i==0?10:14)); c.drawText(labels[i],x,y+dp(5),p);
                 }
-                if (i==0) { p.setColor(Color.argb(210,245,190,95)); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
+                if (i==0) { p.setColor(org.ppsspp.ppsspp.BuildConfig.IS_AC?0xff75bce4:Color.argb(210,245,190,95)); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
             }
             if (compactDpadEnabled && !editMode && !externalPadConnected) drawCompactDpad(c);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
