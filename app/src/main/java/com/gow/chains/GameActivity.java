@@ -40,7 +40,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private void preparePpssppConfig() {
         // v5 throughput profile: adaptive frame pacing and a deeper GPU queue
         // help mid-range devices sustain speed under demanding scenes.
-        android.content.SharedPreferences prefs=getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video",MODE_PRIVATE);
+        android.content.SharedPreferences prefs=getSharedPreferences(org.ppsspp.ppsspp.BuildConfig.IS_AC ? "ac_audio_video" : (org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video"),MODE_PRIVATE);
         // One-time migration: fill the complete landscape viewport by default.
         // Users can still disable stretching later from the in-game settings.
         if(!prefs.getBoolean("fullscreen_fill_v1",false)) {
