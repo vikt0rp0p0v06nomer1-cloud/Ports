@@ -432,6 +432,7 @@ class MainActivity : Activity() {
         artworkView(if (key == "ghost") "gow_ghost_gameplay.webp" else "gow_chains_gameplay.webp")
 
     private fun showAssassinsCreedLauncher() {
+        // Dedicated single-title launcher for the Assassin's Creed Bloodlines flavor.
         val saved = getSharedPreferences("game", MODE_PRIVATE)
         val root = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
