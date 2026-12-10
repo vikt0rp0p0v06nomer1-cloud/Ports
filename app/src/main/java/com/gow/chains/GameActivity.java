@@ -290,7 +290,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             if (!externalPadConnected || editMode) for (int i=0;i<labels.length;i++) {
                 if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 if (!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
-                if (!editMode && (i==5 || i==6) && getSharedPreferences("gow_audio_video", MODE_PRIVATE).getBoolean("hide_lr_buttons", false)) continue;
+                if (!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 boolean actionTexture = i >= 5 && i <= 10;
                 if (actionTexture) {
@@ -448,8 +448,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             int best=-1; float dist=Float.MAX_VALUE;
             for(int i=0;i<centers.length;i++) {
                 if(org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
-                if(!editMode && !getSharedPreferences("gow_audio_video", MODE_PRIVATE).getBoolean("show_control_"+i, true)) continue;
-                if(!editMode && (i==5 || i==6) && getSharedPreferences("gow_audio_video", MODE_PRIVATE).getBoolean("hide_lr_buttons", false)) continue;
+                if(!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
+                if(!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
                 float cx=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth());
                 float cy=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight());
                 float dx=x-cx, dy=y-cy;
