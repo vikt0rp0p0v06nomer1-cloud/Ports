@@ -296,33 +296,34 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             if (!externalPadConnected || editMode) for (int i=0;i<labels.length;i++) {
                 if (org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 if (org.ppsspp.ppsspp.BuildConfig.IS_AC && !editMode && (i==5 || i==8)) continue;
-                if (!editMode && compactDpadEnabled && i>=1 && i<=4) continue;
+                if (compactDpadEnabled && i>=2 && i<=4) continue;
                 if (!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
                 if (!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
+                if(compactDpadEnabled && i==1) { drawCompactDpad(c,x,y,r); continue; }
                 boolean actionTexture = i >= 5 && i <= 10;
                 if (actionTexture) {
                     p.setStyle(Paint.Style.FILL);
                     int texture=textures[i];
-                    int top=texture==1?0xff555b63:(texture==2?0xff66503a:0xff45403d);
-                    int mid=texture==1?0xff202a35:(texture==2?0xff34251b:0xff171719);
-                    int edge=texture==1?0xff080d14:(texture==2?0xff120d09:0xff08090b);
+                    int top=0xfff5fbff;
+                    int mid=0xffc9e2f2;
+                    int edge=0xff789db6;
                     // Avoid allocating a RadialGradient for every button on every frame.
                     p.setColor(mid); c.drawCircle(x,y,r,p);
                     p.setColor(top); c.drawCircle(x-r*.22f,y-r*.28f,r*.56f,p);
                     p.setColor(edge); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.2f)); c.drawCircle(x,y,r-dp(2),p);
                     p.setStyle(Paint.Style.FILL);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2.2f));
-                    int trim=texture==1?0xff9eb4c6:(texture==2?0xffd0a15b:0xffaaa39a);
+                    int trim=0xffeaf7ff;
                     p.setColor(editMode && selected==i ? Color.YELLOW : trim); c.drawCircle(x,y,r-dp(1),p);
-                    p.setStrokeWidth(dp(1)); p.setColor(texture==1?0xff42627a:(texture==2?0xffa86d31:0xff7e2427)); c.drawCircle(x,y,r-dp(4),p);
+                    p.setStrokeWidth(dp(1)); p.setColor(0xff8bb8d2); c.drawCircle(x,y,r-dp(4),p);
                     p.setStyle(Paint.Style.FILL); p.setColor(0x18ffffff);
                     c.drawCircle(x-r*.16f,y-r*.22f,r*.48f,p);
                     boolean pressed = held.containsValue(keys[i]) || (i==6 && rLatched);
                     if (pressed) {
                         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(3));
-                        p.setColor(0xffd53a35); c.drawCircle(x,y,r-dp(2),p);
-                        p.setStyle(Paint.Style.FILL); p.setColor(0x55d52d2d);
+                        p.setColor(0xff65b9e8); c.drawCircle(x,y,r-dp(2),p);
+                        p.setStyle(Paint.Style.FILL); p.setColor(0x5578c9ef);
                         c.drawCircle(x,y,r-dp(5),p);
                     }
                     drawActionIcon(c,i,x,y,r*(pressed ? .91f : 1f),texture);
@@ -373,9 +374,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         }
 
         private void drawCompactDpad(Canvas c) {
-            float cx=getWidth()*.25f, cy=getHeight()*.76f;
+            float cx=centers[1][0]*getWidth(), cy=centers[1][1]*getHeight();
+            float buttonScale=sizes[1];
             if (radialPointer<0) {
-                drawRoundButton(c,cx,cy,dp(25),false);
+                drawRoundButton(c,cx,cy,dp(25)*buttonScale,false);
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2.4f)); p.setColor(0xffd9efff);
                 c.drawCircle(cx,cy,dp(10),p);
                 p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER);
@@ -383,7 +385,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 c.drawText("✣",cx,cy+dp(5),p);
                 return;
             }
-            float d=dp(43), r=dp(22);
+            float d=dp(43)*buttonScale, r=dp(22)*buttonScale;
             float[][] pos={{cx,cy-d},{cx,cy+d},{cx-d,cy},{cx+d,cy}};
             for(int i=0;i<4;i++) { drawRoundButton(c,pos[i][0],pos[i][1],r,radialDirection==i+1); drawDpadIcon(c,i+1,pos[i][0],pos[i][1],r*.72f); }
         }
@@ -408,7 +410,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             c.restore(); p.setStyle(Paint.Style.FILL);
         }
         private int radialHit(float x,float y) {
-            float d=dp(43), r=dp(26); float[][] pos={{radialCenterX,radialCenterY-d},{radialCenterX,radialCenterY+d},{radialCenterX-d,radialCenterY},{radialCenterX+d,radialCenterY}};
+            float d=dp(43)*sizes[1], r=dp(26)*sizes[1]; float[][] pos={{radialCenterX,radialCenterY-d},{radialCenterX,radialCenterY+d},{radialCenterX-d,radialCenterY},{radialCenterX+d,radialCenterY}};
             for(int i=0;i<4;i++){float dx=x-pos[i][0],dy=y-pos[i][1];if(dx*dx+dy*dy<=r*r)return i+1;} return -1;
         }
         private void updateRadial(float x,float y) {
@@ -500,7 +502,14 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private void drawBloodlinesIcon(Canvas c,int index,float x,float y,float r) {
             c.save(); c.translate(x,y); float k=r/27f; c.scale(k,k);
             p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
-            if(index==7) { // target: inverted, fully filled triangle
+            if(index==6) { // R: engraved assassin crest, no letter
+                p.setStyle(Paint.Style.FILL); p.setColor(0xfff4fbff);
+                android.graphics.Path crest=new android.graphics.Path();
+                crest.moveTo(0,-19); crest.lineTo(12,-10); crest.lineTo(8,2); crest.lineTo(3,15);
+                crest.lineTo(0,9); crest.lineTo(-3,15); crest.lineTo(-8,2); crest.lineTo(-12,-10); crest.close(); c.drawPath(crest,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(0xff83b7d5);
+                c.drawLine(-8,-7,8,-7,p); c.drawLine(0,-11,0,12,p);
+            } else if(index==7) { // target: inverted, fully filled triangle
                 p.setStyle(Paint.Style.FILL); p.setColor(0xffeaf7ff);
                 android.graphics.Path tri=new android.graphics.Path(); tri.moveTo(-16,-11); tri.lineTo(16,-11); tri.lineTo(0,17); tri.close(); c.drawPath(tri,p);
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(0xff7898ad); c.drawPath(tri,p);
@@ -517,7 +526,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 c.drawLine(-8,5,8,8,p); c.drawLine(-4,11,6,12,p);
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.2f); p.setColor(0xffc7eaff); c.drawLine(-12,17,10,17,p);
             } else if(index==9) {
-                if(lLatched) { // L held: sprinting leap
+                if(rLatched) { // R held: sprinting leap
                     p.setStyle(Paint.Style.FILL); p.setColor(0xffeaf7ff); c.drawCircle(1,-13,4,p);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); p.setColor(0xffeaf7ff);
                     c.drawLine(0,-8,3,3,p); c.drawLine(1,-5,-12,-12,p); c.drawLine(1,-5,13,-14,p);
@@ -547,7 +556,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             for(int i=0;i<centers.length;i++) {
                 if(org.ppsspp.ppsspp.BuildConfig.IS_COD && i>=7 && i<=10) continue;
                 if(org.ppsspp.ppsspp.BuildConfig.IS_AC && !editMode && (i==5 || i==8)) continue;
-                if(!editMode && compactDpadEnabled && i>=1 && i<=4) continue;
+                if(compactDpadEnabled && i>=2 && i<=4) continue;
                 if(!editMode && !gamePreferences().getBoolean("show_control_"+i, true)) continue;
                 if(!editMode && (i==5 || i==6) && gamePreferences().getBoolean("hide_lr_buttons", false)) continue;
                 float cx=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth());
@@ -668,7 +677,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) {
                 float x=e.getX(index), y=e.getY(index);
                 if(org.ppsspp.ppsspp.BuildConfig.IS_AC && compactDpadEnabled && action==MotionEvent.ACTION_DOWN) {
-                    float cx=getWidth()*.25f, cy=getHeight()*.76f, rr=dp(31), dx=x-cx, dy=y-cy;
+                    float cx=centers[1][0]*getWidth(), cy=centers[1][1]*getHeight(), rr=radius(1)*1.25f, dx=x-cx, dy=y-cy;
                     if(dx*dx+dy*dy<=rr*rr) { radialPointer=pid; radialCenterX=cx; radialCenterY=cy; radialDirection=-1; invalidate(); return true; }
                 }
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
