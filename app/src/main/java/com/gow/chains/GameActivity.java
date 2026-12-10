@@ -204,6 +204,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
         private final float[] analogValues = {0f, 0f};
+        private int swipePointer = -1;
+        private float swipeStartX, swipeStartY;
+        private int swipeFaceKey = -1;
+        private boolean rLatched = false;
 
         private float knobX, knobY, dynamicBaseX=-1f, dynamicBaseY=-1f;
         private float controlsOpacity = 0.82f;
@@ -301,7 +305,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     p.setStrokeWidth(dp(1)); p.setColor(texture==1?0xff42627a:(texture==2?0xffa86d31:0xff7e2427)); c.drawCircle(x,y,r-dp(4),p);
                     p.setStyle(Paint.Style.FILL); p.setColor(0x18ffffff);
                     c.drawCircle(x-r*.16f,y-r*.22f,r*.48f,p);
-                    boolean pressed = held.containsValue(keys[i]);
+                    boolean pressed = held.containsValue(keys[i]) || (i==6 && rLatched);
                     if (pressed) {
                         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(3));
                         p.setColor(0xffd53a35); c.drawCircle(x,y,r-dp(2),p);
@@ -455,14 +459,34 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 else NativeApp.keyUp(NativeApp.DEVICE_ID_PAD_0,code);
             }
         }
-        // Dodge is a deliberate L+R chord in the PSP control map.
         private void button(int index, boolean down) {
-            if(index==6) {
-                key(KeyEvent.KEYCODE_BUTTON_L1,down);
-                key(KeyEvent.KEYCODE_BUTTON_R1,down);
-            } else if(index>0 && index<keys.length) {
-                key(keys[index],down);
+            if(index>0 && index<keys.length) key(keys[index],down);
+        }
+        private void toggleR() {
+            rLatched=!rLatched;
+            key(KeyEvent.KEYCODE_BUTTON_R1,rLatched);
+            invalidate();
+        }
+        private void updateSwipeChord(float x,float y) {
+            float dx=x-swipeStartX, dy=y-swipeStartY;
+            if(Math.abs(dx)+Math.abs(dy)<dp(22)) return;
+            int next;
+            if(Math.abs(dx)>Math.abs(dy))
+                next=dx>0 ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_X;
+            else
+                next=dy>0 ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_Y;
+            if(next!=swipeFaceKey) {
+                if(swipeFaceKey>=0) key(swipeFaceKey,false);
+                swipeFaceKey=next;
+                key(KeyEvent.KEYCODE_BUTTON_L1,true);
+                key(swipeFaceKey,true);
             }
+        }
+        private void endSwipeChord() {
+            if(swipeFaceKey>=0) key(swipeFaceKey,false);
+            if(swipePointer>=0) key(KeyEvent.KEYCODE_BUTTON_L1,false);
+            swipeFaceKey=-1;
+            swipePointer=-1;
         }
         private void setAnalog(float x,float y) {
             analogValues[0]=Math.max(-1f,Math.min(1f,x));
@@ -541,9 +565,14 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if(externalPadConnected) return false;
                 int b=hit(x,y);
                 if (action==MotionEvent.ACTION_DOWN && b<0 && x<getWidth()*0.42f && y>getHeight()*0.42f) b=0;
+                if(action==MotionEvent.ACTION_DOWN && b<0 && x>=getWidth()*.52f) {
+                    swipePointer=pid; swipeStartX=x; swipeStartY=y; swipeFaceKey=-1;
+                    return true;
+                }
                 // Pass ordinary gameplay touches through to PPSSPP's rendering surface.
                 if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
                 if(b==0){analogPointer=pid; dynamicBaseX=x; dynamicBaseY=y; setAnalog(0,0);}
+                else if(b==6){toggleR();}
                 else if(b>0){held.put(pid,b);button(b,true);}
                 invalidate(); return true;
             }
@@ -554,12 +583,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     float dy=(e.getY(i)-dynamicBaseY)/radius(0);
                     setAnalog(dx,dy);
                 }
+                if(swipePointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==swipePointer)
+                    updateSwipeChord(e.getX(i),e.getY(i));
                 return true;
             }
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL) {
                 if(action==MotionEvent.ACTION_CANCEL){releaseAll();return true;}
 
                 if(analogPointer==pid){analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
+                if(swipePointer==pid) endSwipeChord();
                 Integer b=held.remove(pid); if(b!=null)button(b,false);
                 invalidate(); return true;
             }
@@ -567,6 +599,8 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         }
         void releaseAll(){
             for(Integer b:held.values())button(b,false); held.clear();
+            if(swipePointer>=0) endSwipeChord();
+            if(rLatched){rLatched=false;key(KeyEvent.KEYCODE_BUTTON_R1,false);}
             analogPointer=-1; dynamicBaseX=-1f; dynamicBaseY=-1f; clearAnalog();
         }
     }
