@@ -104,6 +104,13 @@ class MainActivity : Activity() {
             (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
 
+        if (org.ppsspp.ppsspp.BuildConfig.IS_AC) {
+            collectionGame = "bloodlines"
+            selectedGame = getSharedPreferences("game", MODE_PRIVATE)
+                .getString("uri_bloodlines", null)?.let { Uri.parse(it) }
+            showAssassinsCreedLauncher()
+            return
+        }
         if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) { showCollectionLauncher(); return }
         selectedGame = getSharedPreferences("game", MODE_PRIVATE)
             .getString("uri", null)?.let { Uri.parse(it) }
@@ -111,7 +118,7 @@ class MainActivity : Activity() {
         // The bundled intro is shared by both launcher editions.
         val introPrefs = if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) "gow_audio_video_" + collectionGame else "gow_audio_video"
         val introEnabled = getSharedPreferences(introPrefs, MODE_PRIVATE)
-            .getBoolean("introEnabled", !org.ppsspp.ppsspp.BuildConfig.IS_COD)
+            .getBoolean("introEnabled", !org.ppsspp.ppsspp.BuildConfig.IS_COD && !org.ppsspp.ppsspp.BuildConfig.IS_AC)
         if (!introEnabled) {
             if (selectedGame != null) launchGame() else openFolderPicker()
         } else {
@@ -423,6 +430,92 @@ class MainActivity : Activity() {
 
     private fun gameplayArtwork(key: String): View =
         artworkView(if (key == "ghost") "gow_ghost_gameplay.webp" else "gow_chains_gameplay.webp")
+
+    private fun showAssassinsCreedLauncher() {
+        val saved = getSharedPreferences("game", MODE_PRIVATE)
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(28), dp(20), dp(28), dp(20))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff080d12.toInt(), 0xff17232b.toInt(), 0xff05080c.toInt())
+            )
+        }
+        val eyebrow = android.widget.TextView(this).apply {
+            text = "PSP  /  OFFLINE COLLECTION"
+            textSize = 11f
+            letterSpacing = .24f
+            setTextColor(0xffa9b6bc.toInt())
+            gravity = android.view.Gravity.CENTER
+        }
+        root.addView(eyebrow, android.widget.LinearLayout.LayoutParams(-1, dp(28)))
+        val title = android.widget.TextView(this).apply {
+            text = "ASSASSIN’S CREED"
+            textSize = 30f
+            letterSpacing = .06f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(0xfff0f2f2.toInt())
+            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+            setShadowLayer(dp(7).toFloat(), 0f, dp(2).toFloat(), 0xff000000.toInt())
+        }
+        root.addView(title, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
+        val subtitle = android.widget.TextView(this).apply {
+            text = "BLOODLINES"
+            textSize = 19f
+            letterSpacing = .32f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(0xffb74b42.toInt())
+            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+        }
+        root.addView(subtitle, android.widget.LinearLayout.LayoutParams(-1, dp(34)))
+        val status = android.widget.TextView(this).apply {
+            text = if (selectedGame != null) "ОБРАЗ ИГРЫ ВЫБРАН" else "ВЫБЕРИ ISO / CSO / PBP ФАЙЛ ИГРЫ"
+            textSize = 11f
+            letterSpacing = .08f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(if (selectedGame != null) 0xffa9c9a9.toInt() else 0xffaab2b7.toInt())
+            setPadding(0, dp(12), 0, dp(18))
+        }
+        root.addView(status, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
+        fun actionButton(label: String, primary: Boolean, action: () -> Unit): android.widget.Button {
+            return android.widget.Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 13f
+                setTextColor(0xfff1f3f4.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (primary) 0xff823a35.toInt() else 0xff27333a.toInt())
+                    setStroke(dp(1), if (primary) 0xffc17a69.toInt() else 0xff71818a.toInt())
+                    cornerRadius = dp(3).toFloat()
+                }
+                isFocusable = true
+                setOnClickListener { playLauncherTap(); action() }
+            }
+        }
+        val play = actionButton("ИГРАТЬ", true) {
+            if (selectedGame == null) openFolderPicker() else launchGame()
+        }
+        root.addView(play, android.widget.LinearLayout.LayoutParams(dp(250), dp(48)).apply {
+            gravity = android.view.Gravity.CENTER
+            bottomMargin = dp(10)
+        })
+        val choose = actionButton("ВЫБРАТЬ ИГРУ", false) { openFolderPicker() }
+        root.addView(choose, android.widget.LinearLayout.LayoutParams(dp(250), dp(44)).apply {
+            gravity = android.view.Gravity.CENTER
+        })
+        val footer = android.widget.TextView(this).apply {
+            text = "УПРАВЛЕНИЕ PSP  •  СОХРАНЕНИЯ ЛОКАЛЬНО  •  БЕЗ СЕТИ"
+            textSize = 9f
+            letterSpacing = .08f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(0xff78868e.toInt())
+            setPadding(0, dp(24), 0, 0)
+        }
+        root.addView(footer, android.widget.LinearLayout.LayoutParams(-1, dp(44)))
+        setContentView(root)
+        play.requestFocus()
+    }
 
     private fun showCollectionLauncher() {
         val saved=getSharedPreferences("game",MODE_PRIVATE)
@@ -1011,7 +1104,13 @@ class MainActivity : Activity() {
         // Prefer this build's game when a selected folder contains multiple PSP images.
         fun titleRank(file: DocumentFile): Int {
             val name = file.name?.lowercase() ?: return 10
-            return if ((org.ppsspp.ppsspp.BuildConfig.IS_DUO && collectionGame == "ghost") || org.ppsspp.ppsspp.BuildConfig.IS_GHOST) {
+            return if (org.ppsspp.ppsspp.BuildConfig.IS_AC) {
+                when {
+                    "assassins creed bloodlines" in name || "assassinscreedbloodlines" in name || "bloodlines" in name -> 0
+                    "assassins creed" in name || "assassinscreed" in name -> 1
+                    else -> 10
+                }
+            } else if ((org.ppsspp.ppsspp.BuildConfig.IS_DUO && collectionGame == "ghost") || org.ppsspp.ppsspp.BuildConfig.IS_GHOST) {
                 when {
                     "ghost of sparta" in name || "ghostofsparta" in name || "ghost_sparta" in name -> 0
                     else -> 10
@@ -1071,8 +1170,8 @@ class MainActivity : Activity() {
                         .putString("selected_game", collectionGame).apply()
                     if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) playIntroThenContinue() else launchGame()
                 } else {
-                    Toast.makeText(this, "Недостаточно файлов для запуска игры. Установите игру или DLC.", Toast.LENGTH_LONG).show()
-                    showCollectionLauncher()
+                    Toast.makeText(this, "Не найден образ Bloodlines. Выбери папку с ISO, CSO или PBP.", Toast.LENGTH_LONG).show()
+                    if (org.ppsspp.ppsspp.BuildConfig.IS_AC) showAssassinsCreedLauncher() else showCollectionLauncher()
                 }
             }
         }.start()
