@@ -74,6 +74,7 @@ android {
             buildConfigField("boolean", "IS_COD", "false")
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "false")
+            buildConfigField("boolean", "IS_AC", "false")
         }
         create("cod") {
             dimension = "game"
@@ -82,6 +83,7 @@ android {
             buildConfigField("boolean", "IS_COD", "true")
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "false")
+            buildConfigField("boolean", "IS_AC", "false")
         }
 
         create("gowDuo") {
@@ -91,6 +93,7 @@ android {
             buildConfigField("boolean", "IS_COD", "false")
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "true")
+            buildConfigField("boolean", "IS_AC", "false")
         }
         create("gowGhost") {
             dimension = "game"
@@ -99,6 +102,16 @@ android {
             buildConfigField("boolean", "IS_COD", "false")
             buildConfigField("boolean", "IS_GHOST", "true")
             buildConfigField("boolean", "IS_DUO", "false")
+            buildConfigField("boolean", "IS_AC", "false")
+        }
+        create("acBloodlines") {
+            dimension = "game"
+            applicationId = "com.assassinscreed.bloodlines.mobile"
+            manifestPlaceholders["appLabel"] = "Assassin’s Creed: Bloodlines"
+            buildConfigField("boolean", "IS_COD", "false")
+            buildConfigField("boolean", "IS_GHOST", "false")
+            buildConfigField("boolean", "IS_DUO", "false")
+            buildConfigField("boolean", "IS_AC", "true")
         }
     }
     buildTypes { release { isMinifyEnabled = false } }
