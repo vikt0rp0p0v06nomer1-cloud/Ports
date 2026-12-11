@@ -38,7 +38,9 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
     private boolean externalPadConnected = false;
 
     private android.content.SharedPreferences gamePreferences() {
-        String name = org.ppsspp.ppsspp.BuildConfig.IS_AC ? "ac_audio_video" : (org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video");
+        String name = org.ppsspp.ppsspp.BuildConfig.IS_SOCOM
+            ? "socom_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "socom1")
+            : (org.ppsspp.ppsspp.BuildConfig.IS_AC ? "ac_audio_video" : (org.ppsspp.ppsspp.BuildConfig.IS_DUO ? "gow_audio_video_" + getSharedPreferences("game", MODE_PRIVATE).getString("selected_game", "chains") : "gow_audio_video"));
         return getSharedPreferences(name, MODE_PRIVATE);
     }
 
@@ -208,6 +210,10 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         private int analogPointer = -1;
 
         private final int[] analogAxes = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
+        private final int[] socomRightAxes = {MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ};
+        private final float[] socomRightValues = {0f, 0f};
+        private int socomRightPointer = -1;
+        private float socomRightStartX, socomRightStartY;
         private final float[] analogValues = {0f, 0f};
         private int swipePointer = -1;
         private float swipeStartX, swipeStartY;
@@ -695,6 +701,14 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
 
+                if (org.ppsspp.ppsspp.BuildConfig.IS_SOCOM && action==MotionEvent.ACTION_DOWN && x>=getWidth()*.52f) {
+                    socomRightPointer=pid; socomRightStartX=x; socomRightStartY=y;
+                    key(KeyEvent.KEYCODE_DPAD_RIGHT,true);
+                    socomRightValues[0]=0f; socomRightValues[1]=0f;
+                    NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,socomRightAxes,socomRightValues,2);
+                    invalidate(); return true;
+                }
+
                 // Let PPSSPP's native Unthrottle touch control receive this touch.
                 if(inFastForward(x,y)) return false;
                 if(externalPadConnected && !org.ppsspp.ppsspp.BuildConfig.IS_AC) return false;
@@ -713,6 +727,16 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 invalidate(); return true;
             }
             if(action==MotionEvent.ACTION_MOVE) {
+                if (socomRightPointer>=0) {
+                    for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==socomRightPointer) {
+                        float dx=(e.getX(i)-socomRightStartX)/(getWidth()*.20f);
+                        float dy=(e.getY(i)-socomRightStartY)/(getHeight()*.28f);
+                        socomRightValues[0]=Math.max(-1f,Math.min(1f,dx));
+                        socomRightValues[1]=Math.max(-1f,Math.min(1f,dy));
+                        NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,socomRightAxes,socomRightValues,2);
+                    }
+                    return true;
+                }
                 if(radialPointer>=0) { for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==radialPointer) updateRadial(e.getX(i),e.getY(i)); return true; }
                 if(analogPointer>=0) for(int i=0;i<e.getPointerCount();i++) if(e.getPointerId(i)==analogPointer) {
                     float dx=(e.getX(i)-dynamicBaseX)/radius(0);
@@ -725,6 +749,15 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             }
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL) {
                 if(action==MotionEvent.ACTION_CANCEL){releaseAll();return true;}
+                if(socomRightPointer==pid) {
+                    socomRightPointer=-1;
+                    socomRightValues[0]=0f; socomRightValues[1]=0f;
+                    NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,socomRightAxes,socomRightValues,2);
+                    key(KeyEvent.KEYCODE_DPAD_RIGHT,false);
+                    key(KeyEvent.KEYCODE_DPAD_RIGHT,true);
+                    key(KeyEvent.KEYCODE_DPAD_RIGHT,false);
+                    invalidate(); return true;
+                }
                 if(radialPointer==pid) { if(radialDirection>0)button(radialDirection,false); radialPointer=-1; radialDirection=-1; invalidate(); return true; }
                 if(analogPointer==pid){analogPointer=-1;dynamicBaseX=-1f;dynamicBaseY=-1f;clearAnalog();}
                 if(swipePointer==pid) endSwipeChord();
@@ -736,6 +769,12 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         void releaseAll(){
             for(Integer b:held.values())button(b,false); held.clear();
             if(swipePointer>=0) endSwipeChord();
+            if (socomRightPointer>=0) {
+                socomRightPointer=-1;
+                socomRightValues[0]=0f; socomRightValues[1]=0f;
+                NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,socomRightAxes,socomRightValues,2);
+                key(KeyEvent.KEYCODE_DPAD_RIGHT,false);
+            }
             if(radialDirection>0)button(radialDirection,false);
             radialPointer=-1; radialDirection=-1;
             if(rLatched){rLatched=false;key(KeyEvent.KEYCODE_BUTTON_R1,false);}
@@ -789,11 +828,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         navLp.rightMargin=dpStatic(10); root.addView(nav,navLp);
 
         TextView crest = new TextView(this);
-        crest.setText(org.ppsspp.ppsspp.BuildConfig.IS_COD ? "CALL OF DUTY" : (org.ppsspp.ppsspp.BuildConfig.IS_AC ? "ASSASSIN’S CREED" : "GOD OF WAR"));
+        crest.setText(org.ppsspp.ppsspp.BuildConfig.IS_SOCOM ? "SOCOM" : (org.ppsspp.ppsspp.BuildConfig.IS_COD ? "CALL OF DUTY" : (org.ppsspp.ppsspp.BuildConfig.IS_AC ? "ASSASSIN’S CREED" : "GOD OF WAR")));
         crest.setTextColor(gold); crest.setTextSize(19); crest.setTypeface(Typeface.DEFAULT_BOLD);
         crest.setGravity(Gravity.CENTER); crest.setPadding(0,dpStatic(8),0,dpStatic(2)); nav.addView(crest);
         TextView subtitle = new TextView(this);
-        subtitle.setText(org.ppsspp.ppsspp.BuildConfig.IS_COD ? "ROADS TO VICTORY" : (org.ppsspp.ppsspp.BuildConfig.IS_AC ? "BLOODLINES" : "CHAINS OF OLYMPUS"));
+        subtitle.setText(org.ppsspp.ppsspp.BuildConfig.IS_SOCOM ? "FIRETEAM BRAVO TRILOGY" : (org.ppsspp.ppsspp.BuildConfig.IS_COD ? "ROADS TO VICTORY" : (org.ppsspp.ppsspp.BuildConfig.IS_AC ? "BLOODLINES" : "CHAINS OF OLYMPUS")));
         subtitle.setTextColor(muted); subtitle.setTextSize(9); subtitle.setGravity(Gravity.CENTER);
         subtitle.setLetterSpacing(.18f); nav.addView(subtitle);
         View divider = new View(this); divider.setBackgroundColor(0xff79513a);
