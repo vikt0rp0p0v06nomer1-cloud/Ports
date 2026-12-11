@@ -111,6 +111,7 @@ class MainActivity : Activity() {
             showAssassinsCreedLauncher()
             return
         }
+        if (org.ppsspp.ppsspp.BuildConfig.IS_SOCOM) { collectionGame = "socom1"; showSocomLauncher(); return }
         if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) { showCollectionLauncher(); return }
         selectedGame = getSharedPreferences("game", MODE_PRIVATE)
             .getString("uri", null)?.let { Uri.parse(it) }
@@ -516,6 +517,94 @@ class MainActivity : Activity() {
         root.addView(footer, android.widget.LinearLayout.LayoutParams(-1, dp(44)))
         setContentView(root)
         play.requestFocus()
+    }
+
+    private fun showSocomLauncher() {
+        val saved = getSharedPreferences("game", MODE_PRIVATE)
+        val games = listOf(
+            Triple("socom1", "FIRETEAM BRAVO", "SOCOM: U.S. NAVY SEALs"),
+            Triple("socom2", "FIRETEAM BRAVO 2", "SOCOM: U.S. NAVY SEALs"),
+            Triple("socom3", "FIRETEAM BRAVO 3", "SOCOM: U.S. NAVY SEALs")
+        )
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(24), dp(14), dp(24), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff101a20.toInt(), 0xff26343a.toInt(), 0xff070b0e.toInt())
+            )
+        }
+        root.addView(android.widget.TextView(this).apply {
+            text = "PSP  /  TACTICAL COLLECTION"
+            textSize = 10f; letterSpacing = .24f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xffa9bdc5.toInt())
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(26)))
+        root.addView(android.widget.TextView(this).apply {
+            text = "SOCOM"
+            textSize = 38f; letterSpacing = .18f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xffe8f0ef.toInt())
+            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+            setShadowLayer(dp(6).toFloat(), 0f, dp(2).toFloat(), 0xff000000.toInt())
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(52)))
+        root.addView(android.widget.TextView(this).apply {
+            text = "U.S. NAVY SEALS  /  FIRETEAM BRAVO TRILOGY"
+            textSize = 10f; letterSpacing = .16f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xffa9b7b9.toInt())
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(28)))
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true }
+        val list = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        for ((key, title, series) in games) {
+            val uri = saved.getString("uri_" + key, null)
+            val exists = !uri.isNullOrBlank() && runCatching {
+                DocumentFile.fromSingleUri(this, Uri.parse(uri))?.exists() == true
+            }.getOrDefault(false)
+            val card = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xdd10191e.toInt())
+                    setStroke(dp(1), if (exists) 0xff7c9b91.toInt() else 0xff53636a.toInt())
+                    cornerRadius = dp(4).toFloat()
+                }
+            }
+            list.addView(card, android.widget.LinearLayout.LayoutParams(-1, dp(112)).apply {
+                bottomMargin = dp(9)
+            })
+            card.addView(android.widget.TextView(this).apply {
+                text = series; textSize = 9f; letterSpacing = .14f
+                setTextColor(0xff8da7aa.toInt())
+            })
+            card.addView(android.widget.TextView(this).apply {
+                text = title; textSize = 21f; letterSpacing = .05f
+                setTextColor(0xffe8eeee.toInt())
+                typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+                setPadding(0, dp(3), 0, dp(3))
+            })
+            card.addView(android.widget.TextView(this).apply {
+                text = if (exists) "ОБРАЗ ВЫБРАН  •  ГОТОВО К ЗАПУСКУ" else "ISO / CSO / PBP  •  ВЫБЕРИ ОБРАЗ ИГРЫ"
+                textSize = 9f; setTextColor(if (exists) 0xffa9cdb5.toInt() else 0xffaeb9bd.toInt())
+            })
+            card.isClickable = true
+            card.setOnClickListener {
+                playLauncherTap()
+                collectionGame = key
+                selectedGame = uri?.let { Uri.parse(it) }
+                saved.edit().putString("selected_game", key).apply()
+                if (selectedGame == null) openFolderPicker() else launchGame()
+            }
+        }
+        scroll.addView(list)
+        root.addView(scroll, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(android.widget.TextView(this).apply {
+            text = "СВОИ ОБРАЗЫ ИГР  •  ОФЛАЙН  •  PPSSPP"
+            textSize = 9f; letterSpacing = .10f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xff819096.toInt()); setPadding(0, dp(8), 0, dp(4))
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(28)))
+        setContentView(root)
     }
 
     private fun showCollectionLauncher() {
@@ -1116,6 +1205,13 @@ class MainActivity : Activity() {
                     "ghost of sparta" in name || "ghostofsparta" in name || "ghost_sparta" in name -> 0
                     else -> 10
                 }
+            } else if (org.ppsspp.ppsspp.BuildConfig.IS_SOCOM) {
+                when {
+                    (collectionGame == "socom1" && ("fireteam bravo" in name || "socom" in name)) -> 0
+                    (collectionGame == "socom2" && ("fireteam bravo 2" in name || "fireteambravo2" in name || "socom 2" in name)) -> 0
+                    (collectionGame == "socom3" && ("fireteam bravo 3" in name || "fireteambravo3" in name || "socom 3" in name)) -> 0
+                    else -> 10
+                }
             } else if (org.ppsspp.ppsspp.BuildConfig.IS_COD) {
                 when {
                     "roads to victory" in name || "roadstovictory" in name -> 0
@@ -1169,10 +1265,14 @@ class MainActivity : Activity() {
                         .putString("uri_" + collectionGame, gameUri.toString())
                         .putString("uri", gameUri.toString())
                         .putString("selected_game", collectionGame).apply()
-                    if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) playIntroThenContinue() else launchGame()
+                    if (org.ppsspp.ppsspp.BuildConfig.IS_DUO) playIntroThenContinue()
+                    else if (org.ppsspp.ppsspp.BuildConfig.IS_SOCOM) showSocomLauncher()
+                    else launchGame()
                 } else {
-                    Toast.makeText(this, "Не найден образ Bloodlines. Выбери папку с ISO, CSO или PBP.", Toast.LENGTH_LONG).show()
-                    if (org.ppsspp.ppsspp.BuildConfig.IS_AC) showAssassinsCreedLauncher() else showCollectionLauncher()
+                    Toast.makeText(this, "Не найден образ нужной игры. Выбери папку с ISO, CSO или PBP.", Toast.LENGTH_LONG).show()
+                    if (org.ppsspp.ppsspp.BuildConfig.IS_AC) showAssassinsCreedLauncher()
+                    else if (org.ppsspp.ppsspp.BuildConfig.IS_SOCOM) showSocomLauncher()
+                    else showCollectionLauncher()
                 }
             }
         }.start()
@@ -1200,7 +1300,7 @@ class MainActivity : Activity() {
         }
         try {
             startActivity(intent)
-            if (!org.ppsspp.ppsspp.BuildConfig.IS_DUO) finish()
+            if (!org.ppsspp.ppsspp.BuildConfig.IS_DUO && !org.ppsspp.ppsspp.BuildConfig.IS_SOCOM) finish()
         } catch (e: Exception) {
             launchStarted = false
             Toast.makeText(this, "Не удалось запустить игру: " + e.message, Toast.LENGTH_LONG).show()
