@@ -8,6 +8,7 @@ Landscape Android launchers built around the PPSSPP engine.
 - God of War PSP Collection
 - Call of Duty: Roads to Victory
 - Assassin’s Creed: Bloodlines
+- SOCOM PSP Trilogy (Fireteam Bravo 1–3)
 
 ## Features
 - Android APKs with a shared PPSSPP engine.
