@@ -312,7 +312,17 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 float x=(i==0 && analogPointer>=0 && dynamicBaseX>=0 ? dynamicBaseX : centers[i][0]*getWidth()), y=(i==0 && analogPointer>=0 && dynamicBaseY>=0 ? dynamicBaseY : centers[i][1]*getHeight()), r=radius(i);
                 if(compactDpadEnabled && i==1) { drawCompactDpad(c); continue; }
                 boolean actionTexture = i >= 5 && i <= 10;
-                if (actionTexture) {
+                if (org.ppsspp.ppsspp.BuildConfig.IS_SOCOM) {
+                    p.setStyle(Paint.Style.FILL); p.setColor(0xff244a36); c.drawCircle(x,y,r,p);
+                    p.setColor(0xff557b58); c.drawCircle(x-r*.22f,y-r*.27f,r*.64f,p);
+                    p.setColor(0xff9fbd91); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.2f)); c.drawCircle(x,y,r-dp(1),p);
+                    p.setColor(0xffc5d9b5); p.setStrokeWidth(dp(2)); c.drawCircle(x,y,r-dp(4),p);
+                    p.setStyle(Paint.Style.FILL); boolean pressed=held.containsValue(keys[i]);
+                    if(pressed){p.setColor(0x887fc78a);c.drawCircle(x,y,r-dp(4),p);}
+                    if(i==0) { p.setColor(0xffb7d1a9); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); c.drawCircle(x,y,r*.72f,p); p.setStyle(Paint.Style.FILL); p.setColor(0xffdcebd4); c.drawCircle(x+knobX*dp(19),y+knobY*dp(19),dp(13),p); }
+                    else if(i>=1 && i<=4) { p.setColor(0xffe0eed8); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(dp(16)); c.drawText(labels[i],x,y+dp(6),p); }
+                    else drawActionIcon(c,i,x,y,r*(pressed?.91f:1f),textures[i]);
+                } else if (actionTexture) {
                     p.setStyle(Paint.Style.FILL);
                     int texture=textures[i];
                     int top=0xfff5fbff;
@@ -341,7 +351,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     p.setStyle(Paint.Style.FILL); p.setColor(org.ppsspp.ppsspp.BuildConfig.IS_AC?0xffcfe7f5:Color.argb(editMode?190:105,30,35,45)); c.drawCircle(x,y,r,p);
                     p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(editMode && selected==i ? Color.YELLOW : (org.ppsspp.ppsspp.BuildConfig.IS_AC?0xff8bb8d2:Color.argb(190,225,215,195))); c.drawCircle(x,y,r,p);
                 }
-                if (!actionTexture) {
+                if (!actionTexture && !org.ppsspp.ppsspp.BuildConfig.IS_SOCOM) {
                     p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTypeface(Typeface.DEFAULT_BOLD);
                     p.setTextAlign(Paint.Align.CENTER); p.setTextSize(dp(i==0?10:14)); c.drawText(labels[i],x,y+dp(5),p);
                 }
@@ -442,6 +452,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
 
         // Restrained, game-style monochrome action pictograms with a single red accent.
         private void drawActionIcon(Canvas c,int index,float x,float y,float r,int texture) {
+            if(org.ppsspp.ppsspp.BuildConfig.IS_SOCOM) { drawSocomIcon(c,index,x,y,r); return; }
             if(org.ppsspp.ppsspp.BuildConfig.IS_AC) { drawBloodlinesIcon(c,index,x,y,r); return; }
             c.save();
             c.translate(x,y);
@@ -513,6 +524,21 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 c.drawLine(-15,-17,-11,-13,p); c.drawLine(15,-18,11,-14,p);
             }
             c.restore();
+        }
+
+        private void drawSocomIcon(Canvas c,int index,float x,float y,float r) {
+            c.save(); c.translate(x,y); float k=r/27f; c.scale(k,k);
+            p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(0xffe2f2df); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.7f);
+            if(index==5) { c.drawCircle(0,0,13,p); c.drawLine(-20,0,-7,0,p); c.drawLine(7,0,20,0,p); c.drawLine(0,-20,0,-7,p); c.drawLine(0,7,0,20,p); c.drawCircle(0,0,3,p); }
+            else if(index==6) { c.drawCircle(0,0,15,p); c.drawArc(-9,-9,9,9,-90,270,false,p); c.drawLine(0,-21,0,-14,p); c.drawLine(0,14,0,21,p); }
+            else if(index==7) { p.setStyle(Paint.Style.FILL); p.setColor(0xffd9ebd4); c.drawRect(-14,-13,14,13,p); p.setColor(0xff294b36); c.drawRect(-11,-10,11,10,p); p.setColor(0xffb7d6aa); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); c.drawLine(-8,5,-2,-4,p); c.drawLine(-2,-4,4,2,p); c.drawLine(4,2,9,-7,p); c.drawCircle(-8,5,2,p); c.drawCircle(9,-7,2,p); }
+            else if(index==8) { c.drawRoundRect(-13,-10,12,10,5,5,p); c.drawLine(-8,-2,-2,5,p); c.drawLine(-2,5,10,-7,p); }
+            else if(index==9) { c.drawRoundRect(-13,-7,9,7,2,2,p); c.drawLine(9,-4,19,-4,p); c.drawLine(9,4,16,4,p); c.drawLine(-7,7,-7,15,p); c.drawLine(0,7,0,12,p); }
+            else if(index==10) { c.drawRoundRect(-16,-11,16,10,4,4,p); c.drawLine(-8,10,-13,17,p); c.drawLine(-13,17,-2,10,p); c.drawCircle(-8,0,1.8f,p); c.drawCircle(0,0,1.8f,p); c.drawCircle(8,0,1.8f,p); }
+            else if(index==11) { c.drawRoundRect(-13,-15,13,15,3,3,p); p.setStyle(Paint.Style.FILL); c.drawRect(-6,-8,-2,8,p); c.drawRect(2,-8,6,8,p); }
+            else if(index==12) { c.drawCircle(0,0,15,p); c.drawLine(-9,0,9,0,p); c.drawLine(0,-9,0,9,p); c.drawCircle(0,0,4,p); }
+            c.restore(); p.setStyle(Paint.Style.FILL);
         }
 
         private void drawBloodlinesIcon(Canvas c,int index,float x,float y,float r) {
@@ -701,7 +727,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 if(action==MotionEvent.ACTION_DOWN && inMenu(x,y)) { editMode=true; releaseAll(); invalidate(); return true; }
                 if(action==MotionEvent.ACTION_DOWN && inStop(x,y)) { releaseAll(); showStopSettings(); return true; }
 
-                if (org.ppsspp.ppsspp.BuildConfig.IS_SOCOM && action==MotionEvent.ACTION_DOWN && x>=getWidth()*.52f) {
+                if (org.ppsspp.ppsspp.BuildConfig.IS_SOCOM && action==MotionEvent.ACTION_DOWN && x>=getWidth()*.52f && hit(x,y)<0) {
                     socomRightPointer=pid; socomRightStartX=x; socomRightStartY=y;
                     key(KeyEvent.KEYCODE_DPAD_RIGHT,true);
                     socomRightValues[0]=0f; socomRightValues[1]=0f;
@@ -721,6 +747,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                 // Pass ordinary gameplay touches through to PPSSPP's rendering surface.
                 if (action == MotionEvent.ACTION_DOWN && b < 0) return false;
                 if(b==0){analogPointer=pid; dynamicBaseX=x; dynamicBaseY=y; setAnalog(0,0);}
+                else if(b==6 && org.ppsspp.ppsspp.BuildConfig.IS_SOCOM){held.put(pid,b);button(b,true);}
                 else if(b==6){toggleR();}
                 else if(org.ppsspp.ppsspp.BuildConfig.IS_AC && b==9){toggleL(); held.put(pid,b); button(b,true);}
                 else if(b>0){held.put(pid,b);button(b,true);}
