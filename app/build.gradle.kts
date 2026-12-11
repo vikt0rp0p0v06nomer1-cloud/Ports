@@ -75,6 +75,7 @@ android {
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "false")
             buildConfigField("boolean", "IS_AC", "false")
+            buildConfigField("boolean", "IS_SOCOM", "false")
         }
         create("cod") {
             dimension = "game"
@@ -84,6 +85,7 @@ android {
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "false")
             buildConfigField("boolean", "IS_AC", "false")
+            buildConfigField("boolean", "IS_SOCOM", "false")
         }
 
         create("gowDuo") {
@@ -94,6 +96,7 @@ android {
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "true")
             buildConfigField("boolean", "IS_AC", "false")
+            buildConfigField("boolean", "IS_SOCOM", "false")
         }
         create("gowGhost") {
             dimension = "game"
@@ -103,6 +106,7 @@ android {
             buildConfigField("boolean", "IS_GHOST", "true")
             buildConfigField("boolean", "IS_DUO", "false")
             buildConfigField("boolean", "IS_AC", "false")
+            buildConfigField("boolean", "IS_SOCOM", "false")
         }
         create("acBloodlines") {
             dimension = "game"
@@ -112,6 +116,17 @@ android {
             buildConfigField("boolean", "IS_GHOST", "false")
             buildConfigField("boolean", "IS_DUO", "false")
             buildConfigField("boolean", "IS_AC", "true")
+            buildConfigField("boolean", "IS_SOCOM", "false")
+        }
+        create("socomTrilogy") {
+            dimension = "game"
+            applicationId = "com.socom.fireteambravo.trilogy"
+            manifestPlaceholders["appLabel"] = "SOCOM PSP Trilogy"
+            buildConfigField("boolean", "IS_COD", "false")
+            buildConfigField("boolean", "IS_GHOST", "false")
+            buildConfigField("boolean", "IS_DUO", "false")
+            buildConfigField("boolean", "IS_AC", "false")
+            buildConfigField("boolean", "IS_SOCOM", "true")
         }
     }
     buildTypes { release { isMinifyEnabled = false } }
