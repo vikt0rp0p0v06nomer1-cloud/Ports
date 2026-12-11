@@ -532,10 +532,45 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
             p.setColor(0xffe2f2df); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.7f);
             if(index==5) { c.drawCircle(0,0,13,p); c.drawLine(-20,0,-7,0,p); c.drawLine(7,0,20,0,p); c.drawLine(0,-20,0,-7,p); c.drawLine(0,7,0,20,p); c.drawCircle(0,0,3,p); }
             else if(index==6) { c.drawCircle(0,0,15,p); c.drawArc(-9,-9,9,9,-90,270,false,p); c.drawLine(0,-21,0,-14,p); c.drawLine(0,14,0,21,p); }
-            else if(index==7) { p.setStyle(Paint.Style.FILL); p.setColor(0xffd9ebd4); c.drawRect(-14,-13,14,13,p); p.setColor(0xff294b36); c.drawRect(-11,-10,11,10,p); p.setColor(0xffb7d6aa); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); c.drawLine(-8,5,-2,-4,p); c.drawLine(-2,-4,4,2,p); c.drawLine(4,2,9,-7,p); c.drawCircle(-8,5,2,p); c.drawCircle(9,-7,2,p); }
+            else if(index==7) { // seated soldier silhouette
+                p.setStyle(Paint.Style.FILL); p.setColor(0xffd9ebd4);
+                c.drawCircle(-5,-14,4.5f,p);
+                android.graphics.Path seated=new android.graphics.Path();
+                seated.moveTo(-9,-8); seated.quadTo(-13,-4,-10,1);
+                seated.lineTo(-5,5); seated.lineTo(4,5);
+                seated.quadTo(8,5,8,1); seated.lineTo(3,-2);
+                seated.lineTo(1,-8); seated.lineTo(7,-4);
+                seated.lineTo(13,-7); seated.lineTo(15,-3);
+                seated.lineTo(6,2); seated.quadTo(3,4,0,2);
+                seated.lineTo(-4,0); seated.lineTo(-8,8);
+                seated.lineTo(-16,8); seated.lineTo(-16,4);
+                seated.lineTo(-11,3); seated.lineTo(-13,-2);
+                seated.quadTo(-16,-8,-9,-8); seated.close(); c.drawPath(seated,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.8f); p.setColor(0xff294b36);
+                c.drawLine(-8,-7,-5,-3,p); c.drawLine(-5,-3,2,-2,p); c.drawLine(2,-2,8,1,p);
+            }
             else if(index==8) { c.drawRoundRect(-13,-10,12,10,5,5,p); c.drawLine(-8,-2,-2,5,p); c.drawLine(-2,5,10,-7,p); }
             else if(index==9) { c.drawRoundRect(-13,-7,9,7,2,2,p); c.drawLine(9,-4,19,-4,p); c.drawLine(9,4,16,4,p); c.drawLine(-7,7,-7,15,p); c.drawLine(0,7,0,12,p); }
-            else if(index==10) { c.drawRoundRect(-16,-11,16,10,4,4,p); c.drawLine(-8,10,-13,17,p); c.drawLine(-13,17,-2,10,p); c.drawCircle(-8,0,1.8f,p); c.drawCircle(0,0,1.8f,p); c.drawCircle(8,0,1.8f,p); }
+            else if(index==10) { // open palm silhouette
+                p.setStyle(Paint.Style.FILL); p.setColor(0xffd9ebd4);
+                android.graphics.Path palm=new android.graphics.Path();
+                palm.moveTo(-9,16); palm.quadTo(-13,14,-13,9);
+                palm.lineTo(-17,1); palm.quadTo(-18,-3,-15,-4);
+                palm.quadTo(-12,-5,-10,0); palm.lineTo(-8,3);
+                palm.lineTo(-9,-14); palm.quadTo(-9,-19,-6,-19);
+                palm.quadTo(-2,-19,-2,-14); palm.lineTo(-2,-3);
+                palm.lineTo(-1,-18); palm.quadTo(0,-22,3,-20);
+                palm.quadTo(6,-19,5,-15); palm.lineTo(5,-2);
+                palm.lineTo(7,-15); palm.quadTo(8,-19,11,-17);
+                palm.quadTo(14,-16,12,-11); palm.lineTo(11,1);
+                palm.lineTo(14,-7); palm.quadTo(17,-10,19,-7);
+                palm.quadTo(21,-5,18,1); palm.lineTo(13,13);
+                palm.quadTo(11,18,5,18); palm.lineTo(-5,18);
+                palm.quadTo(-8,18,-9,16); palm.close(); c.drawPath(palm,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.8f); p.setColor(0xff294b36);
+                c.drawLine(-6,-12,-6,-3,p); c.drawLine(1,-13,1,-3,p);
+                c.drawLine(9,-11,8,-2,p); c.drawLine(-11,7,-5,11,p);
+            }
             else if(index==11) { c.drawRoundRect(-13,-15,13,15,3,3,p); p.setStyle(Paint.Style.FILL); c.drawRect(-6,-8,-2,8,p); c.drawRect(2,-8,6,8,p); }
             else if(index==12) { c.drawCircle(0,0,15,p); c.drawLine(-9,0,9,0,p); c.drawLine(0,-9,0,9,p); c.drawCircle(0,0,4,p); }
             c.restore(); p.setStyle(Paint.Style.FILL);
