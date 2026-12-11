@@ -950,7 +950,7 @@ class MainActivity : Activity() {
         root.addView(note)
         val settingsScroll = android.widget.ScrollView(this).apply { addView(root) }
         val settingsDialog = android.app.AlertDialog.Builder(this)
-            .setTitle("GOD OF WAR  /  HQ SETTINGS")
+            .setTitle(if (org.ppsspp.ppsspp.BuildConfig.IS_AC) "ASSASSIN’S CREED  /  SETTINGS" else "GOD OF WAR  /  HQ SETTINGS")
             .setView(settingsScroll)
             .setPositiveButton("СОХРАНИТЬ") { _, _ ->
                 prefs.edit()
