@@ -789,11 +789,11 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
         navLp.rightMargin=dpStatic(10); root.addView(nav,navLp);
 
         TextView crest = new TextView(this);
-        crest.setText(org.ppsspp.ppsspp.BuildConfig.IS_COD ? "CALL OF DUTY" : "GOD OF WAR");
+        crest.setText(org.ppsspp.ppsspp.BuildConfig.IS_COD ? "CALL OF DUTY" : (org.ppsspp.ppsspp.BuildConfig.IS_AC ? "ASSASSIN’S CREED" : "GOD OF WAR"));
         crest.setTextColor(gold); crest.setTextSize(19); crest.setTypeface(Typeface.DEFAULT_BOLD);
         crest.setGravity(Gravity.CENTER); crest.setPadding(0,dpStatic(8),0,dpStatic(2)); nav.addView(crest);
         TextView subtitle = new TextView(this);
-        subtitle.setText(org.ppsspp.ppsspp.BuildConfig.IS_COD ? "ROADS TO VICTORY" : "CHAINS OF OLYMPUS");
+        subtitle.setText(org.ppsspp.ppsspp.BuildConfig.IS_COD ? "ROADS TO VICTORY" : (org.ppsspp.ppsspp.BuildConfig.IS_AC ? "BLOODLINES" : "CHAINS OF OLYMPUS"));
         subtitle.setTextColor(muted); subtitle.setTextSize(9); subtitle.setGravity(Gravity.CENTER);
         subtitle.setLetterSpacing(.18f); nav.addView(subtitle);
         View divider = new View(this); divider.setBackgroundColor(0xff79513a);
