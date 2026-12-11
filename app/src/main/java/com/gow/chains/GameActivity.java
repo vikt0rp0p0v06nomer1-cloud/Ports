@@ -355,7 +355,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); p.setTypeface(Typeface.DEFAULT_BOLD);
                     p.setTextAlign(Paint.Align.CENTER); p.setTextSize(dp(i==0?10:14)); c.drawText(labels[i],x,y+dp(5),p);
                 }
-                if (i==0) { p.setColor(org.ppsspp.ppsspp.BuildConfig.IS_AC?0xff75bce4:Color.argb(210,245,190,95)); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
+                if (i==0) { p.setColor(org.ppsspp.ppsspp.BuildConfig.IS_SOCOM?0xffdcebd4:(org.ppsspp.ppsspp.BuildConfig.IS_AC?0xff75bce4:Color.argb(210,245,190,95))); c.drawCircle(x+knobX*dp(22),y+knobY*dp(22),dp(15),p); p.setColor(Color.WHITE); }
             }
             if (compactDpadEnabled && !editMode && !externalPadConnected) drawCompactDpad(c);
             p.setStyle(Paint.Style.FILL); p.setColor(Color.argb(220,22,26,34));
@@ -388,7 +388,7 @@ public class GameActivity extends PpssppActivity implements InputManager.InputDe
                     String caption=j==0?(grid?"СЕТКА ✓":"СЕТКА ×"):(j==3&&selected>=5&&selected<=10?tools[j]+" "+(textures[selected]+1)+"/3":tools[j]);
                     c.drawText(caption,cx[j],by+dp(3),p);
                 }
-                p.setColor(Color.WHITE); p.setTextSize(dp(10));String selectedName=(selected>=0?("ВЫБРАНО: "+editorNames[selected]+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ");
+                p.setColor(Color.WHITE); p.setTextSize(dp(10));String[] socomEditorNames={"MOVE","DPAD UP • FREELOOK","DPAD DOWN • VISION","DPAD LEFT • GHOST VIEW","DPAD RIGHT • GHOST VIEW","L • TARGET CYCLE / LOCK","R • STANCE / QUICK SELECT","△ • TAC MAP / STATS","○ • INTERACT / RELOAD","× • FIRE WEAPON","□ • TCM","START • PAUSE","SELECT • WEAPON SELECT"}; String selectedName=(selected>=0?("ВЫБРАНО: "+(org.ppsspp.ppsspp.BuildConfig.IS_SOCOM?socomEditorNames[selected]:editorNames[selected])+"  •  "+Math.round(sizes[selected]*100)+"%  •  "+(selected>=5&&selected<=10?("ТЕКСТУРА "+(textures[selected]+1)+"/3"):"СТАНДАРТ")):"ВЫБЕРИ КНОПКУ");
                 c.drawText(selectedName,getWidth()/2f,dp(61),p);
             }
         }
